@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Salish Commons — Learn the System</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #f4f6f8;
+      --card: #ffffff;
+      --border: #dce3ea;
+      --text: #0f172a;
+      --muted: #475569;
+      --accent: #0369a1;
+      --us: #1d4ed8;
+      --ca: #b91c1c;
+      --mitigation: #0f766e;
+      --verified-bg: #e6f4ea;
+      --verified-fg: #137333;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+      background: var(--bg); color: var(--text); line-height: 1.55;
+    }
+    header {
+      max-width: 1100px; margin: 0 auto; padding: 28px 20px 16px;
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 12px;
+      border-bottom: 1px solid var(--border);
+    }
+    header h1 { margin: 0; font-size: 26px; letter-spacing: -0.02em; }
+    header nav { display: flex; gap: 16px; font-size: 14px; font-weight: 500; }
+    header nav a { color: var(--accent); text-decoration: none; }
+    header nav a:hover { text-decoration: underline; }
+
+    main { max-width: 1100px; margin: 0 auto; padding: 20px 20px 56px; display: grid; gap: 22px; }
+    .card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 10px; padding: 24px;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+    }
+    .card-head {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start;
+      gap: 12px; margin-bottom: 16px;
+    }
+    .card h2 { margin: 0 0 4px; font-size: 19px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .sub { margin: 0; color: var(--muted); font-size: 13.5px; }
+
+    .badge {
+      display: inline-block; padding: 2px 9px; border-radius: 999px;
+      font-size: 11px; font-weight: 600; letter-spacing: 0.02em;
+      background: var(--verified-bg); color: var(--verified-fg);
+    }
+
+    .toggle {
+      display: inline-flex; background: #e2e8f0; border-radius: 8px; padding: 3px;
+    }
+    .toggle button {
+      border: 0; background: transparent; color: var(--muted);
+      padding: 6px 14px; border-radius: 6px; font-size: 12px; font-weight: 600; cursor: pointer;
+    }
+    .toggle button.active { background: #ffffff; color: var(--accent); box-shadow: 0 1px 2px rgba(0,0,0,0.08); }
+
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px; }
+    .kpi {
+      background: #f8fafc; border: 1px solid var(--border); border-radius: 8px; padding: 11px 14px;
+    }
+    .kpi .label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+    .kpi .val { font-size: 19px; font-weight: 700; margin: 2px 0; color: var(--text); }
+    .kpi .src { font-size: 11.5px; color: var(--muted); }
+    .kpi .src a { color: var(--accent); text-decoration: none; }
+    .kpi .src a:hover { text-decoration: underline; }
+
+    .chart-wrap { position: relative; height: 290px; width: 100%; }
+    .disclaimer {
+      margin-top: 14px; padding: 11px 14px; background: #f8fafc;
+      border-left: 3px solid var(--accent); font-size: 12.5px; color: var(--muted);
+      border-radius: 0 6px 6px 0;
+    }
+    .disclaimer a { color: var(--accent); text-decoration: none; }
+    .disclaimer a:hover { text-decoration: underline; }
+
+    .mini {
+      background: #ffffff; border: 1px solid var(--border);
+      border-radius: 10px; padding: 18px 20px; font-size: 13.5px;
+    }
+    .mini h3 { margin: 0 0 6px; font-size: 15.5px; }
+    .mini p { margin: 0; color: var(--muted); }
+
+    .table-wrap { overflow-x: auto; margin-top: 10px; }
+    table.data { width: 100%; border-collapse: collapse; font-size: 13px; text-align: left; }
+    table.data th, table.data td { padding: 10px 12px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    table.data th { font-size: 12px; color: var(--muted); font-weight: 600; background: #f8fafc; }
+    table.data.center th, table.data.center td { text-align: center; }
+    table.data.center th:first-child, table.data.center td:first-child { text-align: left; font-weight: 500; }
+    .hit-high { color: #991b1b; font-weight: 700; background: #fef2f2; }
+    .hit-med { color: #92400e; font-weight: 600; background: #fffbeb; }
+    .hit-low { color: #64748b; }
+    a.cite { color: var(--accent); text-decoration: none; font-size: 12px; white-space: nowrap; }
+    a.cite:hover { text-decoration: underline; }
+    .tag {
+      display: inline-block; padding: 1px 6px; border-radius: 4px; font-size: 11px; font-weight: 600; margin-right: 4px;
+    }
+    .tag.us { background: #dbeafe; color: #1e40af; }
+    .tag.ca { background: #fee2e2; color: #991b1b; }
+    .tag.both { background: #e2e8f0; color: #334155; }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>Salish Commons — Learn</h1>
+      <p class="sub">Published economic benchmarks, documented regional events, and shared coastal risk across Washington and British Columbia</p>
+    </div>
+    <nav>
+      <a href="index.html">← Home</a>
+      <a href="starter.html">Starter Sim</a>
+      <a href="game.html">Map Game</a>
+      <a href="live.html">Live Explorer</a>
+    </nav>
+  </header>
+
+  <main>
+    <!-- 1. Side-by-Side WA & BC Economy -->
+    <section class="card">
+      <div class="card-head">
+        <div>
+          <h2>Marine Economy: Washington &amp; British Columbia <span class="badge">Published Data</span></h2>
+          <p class="sub">Each jurisdiction is presented using its own official accounting metrics (toggle converts currencies at 1 USD = 1.443 CAD, Dec 2026)</p>
+        </div>
+        <div class="toggle" role="group" aria-label="Currency toggle">
+          <button id="btnUSD" class="active" type="button">USD</button>
+          <button id="btnCAD" type="button">CAD</button>
+        </div>
+      </div>
+
+      <div class="grid-2" style="align-items: start;">
+        <!-- Washington -->
+        <div>
+          <h3 style="margin: 0 0 8px; font-size: 14px; color: var(--us);">Washington — 2022 Direct Labor Income</h3>
+          <div class="chart-wrap" style="height: 255px;">
+            <canvas id="waLaborChart"></canvas>
+          </div>
+          <p class="sub" style="margin-top: 8px; font-size: 12px;">
+            Statewide maritime total: <strong>$45.9B USD</strong> revenue, 174,300 jobs, $14.4B labor income
+            (<a class="cite" href="https://marexps.com/wp-content/uploads/2024/05/wa_maritime_impacts_2022_-_report.pdf" target="_blank" rel="noopener">McKinley 2022 ↗</a>).
+          </p>
+        </div>
+
+        <!-- British Columbia -->
+        <div>
+          <h3 style="margin: 0 0 8px; font-size: 14px; color: var(--ca);">British Columbia — Published Marine Benchmarks</h3>
+          <div style="display: grid; gap: 10px;">
+            <div class="kpi">
+              <div class="label">West Coast Ports — National GDP (2025)</div>
+              <div class="val" id="bcPortsVal">$17.3B USD/yr</div>
+              <div class="src">$409B CAD cargo, 152,100 jobs · <a href="https://www.bcmaritime.com/impact/economic-" target="_blank" rel="noopener">BCMEA ↗</a></div>
+            </div>
+            <div class="kpi">
+              <div class="label">Fisheries &amp; Seafood — Revenue (2024)</div>
+              <div class="val" id="bcFishRevVal">$1.1B USD</div>
+              <div class="src">$538M CAD GDP chained 2017$ (2025) · <a href="https://www2.gov.bc.ca/assets/gov/farming-natural-resources-and-industry/agriculture-and-seafood/statistics/industry-and-sector-profiles/sector-snapshots/af_sector_snapshots_seafoodfisheries_2025.pdf" target="_blank" rel="noopener">BC Gov ↗</a></div>
+            </div>
+            <div class="kpi">
+              <div class="label">Seafood Sector — Direct GDP (2024)</div>
+              <div class="val" id="bcSeafoodGdpVal">$432M USD</div>
+              <div class="src">$1.38B CAD total GDP (direct + indirect) · <a href="https://www.dfo-mpo.gc.ca/stats/maritime/tab/mar-tab7-eng.htm" target="_blank" rel="noopener">DFO Table 7 ↗</a></div>
+            </div>
+            <div class="kpi">
+              <div class="label">Recreational Fishing — Sales (2025)</div>
+              <div class="val" id="bcRecFishVal">$884M USD</div>
+              <div class="src">~$643M CAD GDP, ~9,110 jobs · <a href="https://islandfishermanmagazine.com/recreational-fishing-generates-1-276-billion-in-revenues-a-breakdown-of-bcs-coastal-economy/" target="_blank" rel="noopener">Summary ↗</a></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="disclaimer">
+        <strong>Scope note:</strong> Washington and British Columbia report marine activity using different metrics (statewide direct labor income and revenue vs. national GDP and cargo value), and both totals include coastal activity outside the Salish Sea (such as Washington's outer coast and northern BC ports like Prince Rupert).
+      </div>
+    </section>
+
+    <!-- 2. Documented Insured Losses & Clean-Water Spending Chart -->
+    <section class="card">
+      <div class="card-head">
+        <div>
+          <h2>Documented Regional Flood Losses &amp; Clean-Water Spending <span class="badge">Published Data</span></h2>
+          <p class="sub">Actual reported residential/insured river-flood payouts from recent cross-border storms alongside annual public water-quality funding</p>
+        </div>
+      </div>
+
+      <div class="chart-wrap">
+        <canvas id="eventsChart"></canvas>
+      </div>
+
+      <div class="disclaimer">
+        <strong>What these numbers cover (and leave out):</strong> Insurance payouts reflect <em>insured claims only</em>—uninsured property losses, road closures, and business interruption raise total economic cost. Sources:
+        <a href="https://www.kiro7.com/news/local/more-than-1000-flood-claims-filed-after-western-washington-storms-payouts-top-61-million/4NBOTTZ6D5EJJFCOCUV2IRIVOY/" target="_blank" rel="noopener">WA OIC / KIRO 7 (Nov 2026) ↗</a>,
+        <a href="https://www.ibc.ca/news-insights/news/severe-weather-related-insured-losses-in-canada-exceed-2-4-billion-in-2025" target="_blank" rel="noopener">IBC / CatIQ (Jan 2026) ↗</a>,
+        <a href="https://statewidefloodinsurance.com/washington-flood-insurance/" target="_blank" rel="noopener">FEMA NFIP Data ↗</a>, and
+        <a href="https://ecology.wa.gov/about-us/who-we-are/news/2026/june-30-ecology-funds-130-clean-water-projects-statewide" target="_blank" rel="noopener">WA Ecology (June 2026) ↗</a>.
+      </div>
+    </section>
+
+    <!-- 3. Key Context Callouts -->
+    <section class="grid-2">
+      <div class="mini">
+        <h3>Shipping Is More Than Economic Output</h3>
+        <p>Port economic studies measure the value-added of moving cargo (jobs, vessels, logistics). They do not capture everyday supply-chain reliance—especially for island and peninsula communities that depend on marine freight and ferries for food, fuel, and medical supplies.</p>
+      </div>
+      <div class="mini">
+        <h3>Policy Works: Washington's Oil Spill Record</h3>
+        <p>After Washington funded its marine spill prevention program in June 1992, average annual major oil spill volume (&gt;10,000 gal) fell from <strong>327,000 gal/yr (1987–1991)</strong> to <strong>72,000 gal/yr (1992–1996) — a 78% reduction</strong> (<a class="cite" href="https://static.lib.uw.edu/msd/norestriction/b63148675.pdf" target="_blank" rel="noopener">WA Ecology / UW Archive ↗</a>).</p>
+      </div>
+    </section>
+
+    <!-- 4. Historical & Regional Hazard Record -->
+    <section class="card">
+      <h2>Documented Regional Hazard Record</h2>
+      <p class="sub">Real events across Washington and British Columbia illustrating scale, frequency, and consequences</p>
+
+      <div class="table-wrap">
+        <table class="data">
+          <thead>
+            <tr>
+              <th>Hazard</th>
+              <th>Jurisdiction</th>
+              <th>Documented Example &amp; Impact</th>
+              <th>Source</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>River Flooding (Atmospheric Rivers)</strong></td>
+              <td><span class="tag both">WA + BC</span></td>
+              <td>Heavy rainfall and warm snowmelt push rivers (Nooksack, Skagit, Fraser) over their banks. <strong>Dec 2025:</strong> WA residential insurers paid <strong>$61.3M USD</strong> across 1,056 claims ($40.8M NFIP + $20.5M private), led by Whatcom ($24.5M), Skagit ($15.9M), and King ($10.1M) counties; in BC, the same December atmospheric river series caused <strong>$90M CAD</strong> in insured damage. <strong>Nov 2021:</strong> Whatcom/Nooksack NFIP paid <strong>$22.5M USD</strong> across 325 claims.</td>
+              <td><a class="cite" href="https://claimos.net/blog/washington-december-2025-floods-61-million-nfip-private-flood" target="_blank" rel="noopener">WA OIC Summary ↗</a><br /><a class="cite" href="https://www.ibc.ca/news-insights/news/severe-weather-related-insured-losses-in-canada-exceed-2-4-billion-in-2025" target="_blank" rel="noopener">IBC / CatIQ ↗</a><br /><a class="cite" href="https://statewidefloodinsurance.com/washington-flood-insurance/" target="_blank" rel="noopener">FEMA NFIP ↗</a></td>
+            </tr>
+            <tr>
+              <td><strong>Coastal Flooding (King Tides &amp; Storm Surge)</strong></td>
+              <td><span class="tag both">WA + BC</span></td>
+              <td>Extreme astronomical tides paired with low-pressure windstorms push seawater onto dikes, piers, and low-lying shores (such as the Dec 2018 White Rock pier and Boundary Bay/Delta damage in BC, plus Puget Sound shoreline roads in WA). Impacts worsen when coinciding with heavy river runoff (<em>compound flooding</em>).</td>
+              <td><a class="cite" href="https://www.climatecentral.org/climate-matters/sea-level-rise-worsens-coastal-flooding" target="_blank" rel="noopener">Climate Central ↗</a></td>
+            </tr>
+            <tr>
+              <td><strong>Urban Stormwater &amp; Water Quality</strong></td>
+              <td><span class="tag us">WA</span></td>
+              <td>Rather than a single annual damage bill, agencies track mitigation budgets: in <strong>June 2026</strong>, WA Ecology awarded <strong>$158M USD</strong> across 130 clean-water projects statewide (stormwater treatment, wastewater, and failing septic systems). Demand far exceeds funding—for SFY 2028, Ecology received 172 applications requesting <strong>$664.5M</strong>.</td>
+              <td><a class="cite" href="https://ecology.wa.gov/about-us/who-we-are/news/2026/june-30-ecology-funds-130-clean-water-projects-statewide" target="_blank" rel="noopener">WA Ecology 2026 ↗</a><br /><a class="cite" href="https://ecology.wa.gov/water-shorelines/water-quality/water-quality-grants-and-loans" target="_blank" rel="noopener">SFY 2028 Demand ↗</a></td>
+            </tr>
+            <tr>
+              <td><strong>Oil Spills</strong></td>
+              <td><span class="tag both">WA + BC</span></td>
+              <td><em>ARCO Anchorage</em> (1985, 239k gal crude, Port Angeles); Texaco refinery (1991, 40k gal into Fidalgo Bay); Burrard Inlet (2007, 224 m³); <em>MV Marathassa</em> (2016, 2,700 L, English Bay); <em>Nathan E. Stewart</em> (2016, 110k L diesel). Historical spills are orders of magnitude smaller than a worst-case tanker or pipeline rupture.</td>
+              <td><a class="cite" href="https://www.fisheries.noaa.gov/s3/2022-04/oil-spill-assessment-map-central-salish-sea.pdf" target="_blank" rel="noopener">NOAA Fisheries ↗</a><br /><a class="cite" href="https://static.lib.uw.edu/msd/norestriction/b63148675.pdf" target="_blank" rel="noopener">WA Ecology / UW ↗</a></td>
+            </tr>
+            <tr>
+              <td><strong>Cascadia Earthquake &amp; Tsunami</strong></td>
+              <td><span class="tag both">WA + BC</span></td>
+              <td>Low-probability, catastrophic tail risk (centuries between full-margin ruptures). Emergency agencies project <strong>$32B+ USD in economic loss in Oregon alone</strong> and severe port, bridge, and coastal supply-line disruption across the entire Pacific Northwest.</td>
+              <td><a class="cite" href="https://www.washingtoncountyor.gov/emergency/cascadia-subduction-zone" target="_blank" rel="noopener">Washington County / OEM ↗</a></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 5. Qualitative Risk -> Sector Linkage Matrix -->
+    <section class="card">
+      <h2>Risk-to-Sector Linkages</h2>
+      <p class="sub">Which Salish Sea hazards directly disrupt which parts of the economy and daily life</p>
+
+      <div class="table-wrap">
+        <table class="data center">
+          <thead>
+            <tr>
+              <th>Hazard</th>
+              <th>Ports &amp; Shipping</th>
+              <th>Tourism &amp; Rec</th>
+              <th>Seafood &amp; Fishing</th>
+              <th>Marine Tech</th>
+              <th>Everyday Supplies</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>River Flooding (Atmospheric Rivers)</td>
+              <td class="hit-med">Moderate</td>
+              <td class="hit-med">Moderate</td>
+              <td class="hit-low">Low</td>
+              <td class="hit-low">Low</td>
+              <td class="hit-high">High</td>
+            </tr>
+            <tr>
+              <td>Coastal Flooding (King Tides / Storm Surge)</td>
+              <td class="hit-high">High</td>
+              <td class="hit-med">Moderate</td>
+              <td class="hit-low">Low</td>
+              <td class="hit-med">Moderate</td>
+              <td class="hit-med">Moderate</td>
+            </tr>
+            <tr>
+              <td>Urban Runoff / Water Quality</td>
+              <td class="hit-low">—</td>
+              <td class="hit-med">Moderate</td>
+              <td class="hit-high">High</td>
+              <td class="hit-low">—</td>
+              <td class="hit-low">—</td>
+            </tr>
+            <tr>
+              <td>Harmful Algal Blooms (HABs)</td>
+              <td class="hit-low">—</td>
+              <td class="hit-med">Moderate</td>
+              <td class="hit-high">High</td>
+              <td class="hit-low">—</td>
+              <td class="hit-low">—</td>
+            </tr>
+            <tr>
+              <td>Marine Heatwave</td>
+              <td class="hit-low">—</td>
+              <td class="hit-med">Moderate</td>
+              <td class="hit-high">High</td>
+              <td class="hit-low">—</td>
+              <td class="hit-low">—</td>
+            </tr>
+            <tr>
+              <td>Oil Spill (Historical / Worst-Case)</td>
+              <td class="hit-high">High</td>
+              <td class="hit-high">High</td>
+              <td class="hit-high">High</td>
+              <td class="hit-med">Moderate</td>
+              <td class="hit-med">Moderate</td>
+            </tr>
+            <tr>
+              <td>Cascadia Earthquake / Tsunami</td>
+              <td class="hit-high">High</td>
+              <td class="hit-high">High</td>
+              <td class="hit-high">High</td>
+              <td class="hit-high">High</td>
+              <td class="hit-high">Critical</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const USD_TO_CAD = 1.44325;
+    let currency = 'USD';
+
+    const waSectors = [
+      'Maritime Logistics & Shipping',
+      'Shipbuilding, Repair & Maintenance',
+      'Commercial Fishing & Seafood Prod.',
+      'Passenger Water Transportation',
+      'Recreational Boating',
+      'Maritime Support Services'
+    ];
+    const waLaborUSD = [2.881, 2.262, 0.825, 0.397, 0.308, 0.282];
+
+    const docEvents = [
+      { label: 'WA Clean Water Grants (FY26, Statewide)', usdM: 158.0, color: '#0f766e' },
+      { label: 'BC Atmospheric River (Dec 2025, Insured)', usdM: 90.0 / USD_TO_CAD, color: '#b91c1c' },
+      { label: 'WA Floods (Dec 2025, NFIP + Private)', usdM: 61.3, color: '#1d4ed8' },
+      { label: 'Whatcom / Nooksack Flood (Nov 2021, NFIP)', usdM: 22.5, color: '#3b82f6' }
+    ];
+
+    const factor = () => (currency === 'CAD' ? USD_TO_CAD : 1);
+    const fmtB = (val) => val >= 1 ? `${currency} $${val.toFixed(2)}B` : `${currency} $${Math.round(val * 1000)}M`;
+
+    function updateBcKpis() {
+      const div = currency === 'CAD' ? 1 : USD_TO_CAD;
+      const fmtCadBased = (cadB, suffix = '') => {
+        const v = cadB / div;
+        return v >= 1 ? `${currency} $${v.toFixed(1)}B${suffix}` : `${currency} $${Math.round(v * 1000)}M${suffix}`;
+      };
+      document.getElementById('bcPortsVal').textContent = fmtCadBased(25.0, '/yr');
+      document.getElementById('bcFishRevVal').textContent = fmtCadBased(1.6);
+      document.getElementById('bcSeafoodGdpVal').textContent = fmtCadBased(0.624);
+      document.getElementById('bcRecFishVal').textContent = fmtCadBased(1.276);
+    }
+
+    const waLaborChart = new Chart(document.getElementById('waLaborChart'), {
+      type: 'bar',
+      data: {
+        labels: waSectors,
+        datasets: [{
+          label: 'Direct Labor Income (2022)',
+          data: waLaborUSD,
+          backgroundColor: '#1d4ed8',
+          borderRadius: 4
+        }]
+      },
+      options: {
+        indexAxis: 'y',
+        responsive: true,
+        maintainAspectRatio: false,
+        scales: {
+          x: {
+            ticks: { color: '#475569', callback: v => `$${v}B` },
+            grid: { color: '#e2e8f0' },
+            title: { display: true, text: 'Direct Labor Income (USD Billions, 2022)', color: '#334155' }
+          },
+          y: { ticks: { color: '#0f172a', font: { size: 11 } }, grid: { display: false } }
+        },
+        plugins: {
+          legend: { display: false },
+          tooltip: { callbacks: { label: ctx => fmtB(ctx.parsed.x) } }
+        }
+      }
+    });
+
+    const eventsChart = new Chart(document.getElementById('eventsChart'), {
+      type: 'bar',
+      data: {
+        labels: docEvents.map(d => d.label),
+        datasets: [{
+          label: 'Reported Amount',
+          data: docEvents.map(d => +(d.usdM).toFixed(1)),
+          backgroundColor: docEvents.map(d => d.color),
+          borderRadius: 4
+        }]
+      },
+      options: {
+        indexAxis: 'y',
+        responsive: true,
+        maintainAspectRatio: false,
+        scales: {
+          x: {
+            ticks: { color: '#475569', callback: v => `$${v}M` },
+            grid: { color: '#e2e8f0' },
+            title: { display: true, text: 'Reported Amount (USD Millions)', color: '#334155' }
+          },
+          y: { ticks: { color: '#0f172a', font: { size: 12 } }, grid: { display: false } }
+        },
+        plugins: {
+          legend: { display: false },
+          tooltip: { callbacks: { label: ctx => `${currency} $${ctx.parsed.x.toFixed(1)}M` } }
+        }
+      }
+    });
+
+    function setCurrency(next) {
+      currency = next;
+      const f = factor();
+      document.getElementById('btnUSD').classList.toggle('active', next === 'USD');
+      document.getElementById('btnCAD').classList.toggle('active', next === 'CAD');
+
+      waLaborChart.data.datasets[0].data = waLaborUSD.map(v => +(v * f).toFixed(3));
+      waLaborChart.options.scales.x.title.text = `Direct Labor Income (${next} Billions, 2022)`;
+      waLaborChart.update();
+
+      updateBcKpis();
+
+      eventsChart.data.datasets[0].data = docEvents.map(d => +(d.usdM * f).toFixed(1));
+      eventsChart.options.scales.x.title.text = `Reported Amount (${next} Millions)`;
+      eventsChart.update();
+    }
+
+    document.getElementById('btnUSD').addEventListener('click', () => setCurrency('USD'));
+    document.getElementById('btnCAD').addEventListener('click', () => setCurrency('CAD'));
+    updateBcKpis();
+  </script>
+</body>
+</html>

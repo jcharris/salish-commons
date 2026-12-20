@@ -1,0 +1,569 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Salish Twin — 2-Box Governance Game</title>
+  <style>
+    :root {
+      --card: rgba(255, 255, 255, 0.94);
+      --border: #cbd5e1;
+      --text: #0f172a;
+      --muted: #475569;
+      --accent: #0284c7;
+      --accent-dark: #0369a1;
+      --gold: #d97706;
+      --green: #059669;
+      --red: #dc2626;
+      --purple: #7c3aed;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 16px 18px 40px;
+      color: var(--text);
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      font-size: 16px;
+      line-height: 1.45;
+      min-height: 100vh;
+      background:
+        linear-gradient(180deg, rgba(240,249,255,0.82) 0%, rgba(248,250,252,0.92) 60%, rgba(241,245,249,0.96) 100%),
+        url("img/salish_bg.jpg") center/cover no-repeat fixed,
+        radial-gradient(circle at 15% 10%, #bae6fd 0%, transparent 45%),
+        radial-gradient(circle at 85% 20%, #a7f3d0 0%, transparent 40%),
+        #e2e8f0;
+    }
+    .wrap { max-width: 1180px; margin: 0 auto; }
+
+    .nav-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+      font-size: 13.5px;
+      font-weight: 600;
+      margin-bottom: 12px;
+    }
+    .nav-strip a {
+      color: var(--accent-dark);
+      text-decoration: none;
+    }
+    .nav-strip a:hover { text-decoration: underline; }
+
+    /* Top Hero Strip */
+    .hero-bar {
+      display: grid;
+      grid-template-columns: auto auto 1fr auto;
+      gap: 16px;
+      align-items: center;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 14px 20px;
+      margin-bottom: 18px;
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
+    }
+    @media (max-width: 820px) {
+      .hero-bar { grid-template-columns: 1fr 1fr; }
+    }
+    .hero-metric .label {
+      font-size: 0.72rem; font-weight: 700; text-transform: uppercase;
+      letter-spacing: 0.07em; color: var(--muted);
+    }
+    .hero-metric .val {
+      font-size: 1.75rem; font-weight: 800; line-height: 1.1; color: #0c4a6e;
+    }
+    .hero-metric.budget .val { color: var(--green); }
+    .hero-forecast {
+      background: #eff6ff; border: 1px solid #93c5fd; border-left: 5px solid var(--accent);
+      border-radius: 10px; padding: 10px 14px;
+    }
+    .hero-forecast .label {
+      font-size: 0.72rem; font-weight: 800; text-transform: uppercase;
+      letter-spacing: 0.06em; color: var(--accent);
+    }
+    .hero-forecast .val { font-size: 0.98rem; font-weight: 700; color: #1e3a8a; }
+    .btn-ghost {
+      background: #fff; border: 1px solid var(--border); border-radius: 10px;
+      padding: 10px 14px; font-size: 0.85rem; font-weight: 700; cursor: pointer;
+    }
+    .btn-ghost:hover { border-color: var(--accent); }
+
+    /* Main 2-column layout */
+    .grid { display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 18px; align-items: start; }
+    @media (max-width: 920px) { .grid { grid-template-columns: 1fr; } }
+
+    .card {
+      background: var(--card); backdrop-filter: blur(8px);
+      border: 1px solid var(--border); border-radius: 16px; padding: 20px;
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
+    }
+    .section-title {
+      font-size: 0.78rem; font-weight: 800; text-transform: uppercase;
+      letter-spacing: 0.08em; color: var(--muted); margin: 0 0 10px;
+      display: flex; justify-content: space-between; align-items: center;
+    }
+
+    /* Stakeholder Trust Strip */
+    .boxes { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 18px; }
+    .box {
+      background: #fff; border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px;
+    }
+    .box.defect { border-color: var(--red); background: #fef2f2; }
+    .box-top { display: flex; justify-content: space-between; font-weight: 800; font-size: 0.98rem; margin-bottom: 4px; }
+    .port-tag { color: var(--accent); }
+    .coast-tag { color: var(--gold); }
+    .box-meta { font-size: 0.84rem; color: var(--muted); display: flex; justify-content: space-between; }
+    .bar { height: 10px; background: #e2e8f0; border-radius: 99px; overflow: hidden; margin-top: 8px; }
+    .bar-fill { height: 100%; border-radius: 99px; transition: width 0.25s ease; }
+    .defect-badge {
+      display: none; font-size: 0.72rem; font-weight: 800; color: #991b1b;
+      background: #fee2e2; padding: 2px 8px; border-radius: 6px; margin-top: 8px;
+    }
+    .box.defect .defect-badge { display: inline-block; }
+
+    /* Action Buttons */
+    .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+    @media (max-width: 560px) { .actions { grid-template-columns: 1fr; } }
+    button.act {
+      background: #fff; color: var(--text); border: 1.5px solid #cbd5e1;
+      border-radius: 12px; padding: 12px 14px; text-align: left; cursor: pointer;
+      transition: border-color 0.15s, transform 0.08s, box-shadow 0.15s;
+    }
+    button.act:hover:not(:disabled) {
+      border-color: var(--accent); transform: translateY(-1px);
+      box-shadow: 0 4px 12px rgba(2, 132, 199, 0.14);
+    }
+    button.act:disabled { opacity: 0.42; cursor: not-allowed; background: #f1f5f9; }
+    button.act .title { display: flex; justify-content: space-between; font-size: 0.96rem; font-weight: 700; }
+    button.act .cost { color: var(--gold); }
+    button.act .desc { display: block; font-size: 0.8rem; color: var(--muted); margin-top: 3px; }
+
+    .bailout-btn {
+      width: 100%; padding: 10px; border-radius: 10px; margin-bottom: 14px;
+      background: #f5f3ff; border: 1.5px dashed var(--purple); color: #5b21b6;
+      font-size: 0.86rem; font-weight: 700; cursor: pointer;
+    }
+    .bailout-btn:disabled { opacity: 0.42; cursor: not-allowed; }
+
+    .posture-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+    .posture-row button {
+      background: #fff; border: 1.5px solid var(--border); border-radius: 10px;
+      padding: 10px; font-size: 0.9rem; font-weight: 700; cursor: pointer;
+    }
+    .posture-row button.active {
+      background: #e0f2fe; border-color: var(--accent); color: #0c4a6e;
+    }
+    .posture-row .desc { display: block; font-size: 0.76rem; font-weight: 400; color: var(--muted); margin-top: 2px; }
+
+    .run-btn {
+      width: 100%; padding: 15px; border-radius: 12px; border: none;
+      background: var(--accent); color: #fff; font-size: 1.08rem; font-weight: 800;
+      cursor: pointer; box-shadow: 0 6px 16px rgba(2, 132, 199, 0.30);
+    }
+    .run-btn:hover:not(:disabled) { background: var(--accent-dark); }
+    .run-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    /* Secondary Right Column */
+    svg { width: 100%; height: 140px; background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; display: block; }
+    .legend { display: flex; gap: 12px; font-size: 0.78rem; color: var(--muted); margin: 5px 0 14px; }
+    .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 4px; }
+    .log {
+      height: 220px; overflow-y: auto; background: #fff; border: 1px solid #e2e8f0;
+      border-radius: 10px; padding: 10px 12px; font-size: 0.84rem; color: #334155;
+    }
+    .log-entry { padding: 6px 0; border-bottom: 1px solid #f1f5f9; }
+    .log-entry:last-child { border-bottom: none; }
+    .tag { display: inline-block; padding: 1px 6px; border-radius: 4px; font-size: 0.72rem; font-weight: 700; margin-right: 4px; }
+    .tag-oil { background: #ffedd5; color: #c2410c; }
+    .tag-hab { background: #d1fae5; color: #047857; }
+    .tag-surge { background: #fee2e2; color: #b91c1c; }
+    .tag-calm { background: #e0f2fe; color: #0369a1; }
+    .tag-dilemma { background: #fef3c7; color: #b45309; }
+    .tag-compact { background: #ede9fe; color: #6d28d9; }
+
+    .banner {
+      background: linear-gradient(90deg, #e0f2fe, #ecfdf5); border: 2px solid var(--accent);
+      border-radius: 12px; padding: 14px 18px; margin-bottom: 16px; display: none;
+    }
+    .banner.show { display: block; }
+    .banner h3 { margin: 0 0 4px; color: #0c4a6e; }
+
+    .foot-note {
+      text-align: center;
+      font-size: 12.5px;
+      color: var(--muted);
+      margin: 20px 0 0;
+    }
+    .foot-note a { color: var(--accent-dark); text-decoration: none; font-weight: 600; }
+    .foot-note a:hover { text-decoration: underline; }
+
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(15, 23, 42, 0.5);
+      backdrop-filter: blur(4px); display: none; align-items: center;
+      justify-content: center; padding: 16px; z-index: 50;
+    }
+    .modal-backdrop.show { display: flex; }
+    .modal {
+      max-width: 540px; width: 100%; background: #fff; border-top: 6px solid var(--gold);
+      border-radius: 14px; padding: 24px; box-shadow: 0 24px 60px rgba(15, 23, 42, 0.25);
+    }
+    .modal h3 { margin: 4px 0 8px; font-size: 1.25rem; }
+    .modal p { margin: 0 0 16px; font-size: 0.94rem; color: #334155; }
+    .choices { display: flex; flex-direction: column; gap: 10px; }
+    .choices button {
+      padding: 12px 14px; border-radius: 10px; background: #f8fafc;
+      border: 1.5px solid #cbd5e1; text-align: left; cursor: pointer; font-size: 0.94rem;
+    }
+    .choices button:hover { border-color: var(--gold); background: #fffbeb; }
+    .choices .desc { display: block; font-size: 0.8rem; color: var(--muted); margin-top: 2px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <nav class="nav-strip" aria-label="Primary navigation">
+      <a href="index.html">&larr; Home</a>
+      <a href="learn.html">Learn</a>
+      <a href="game.html">Map Game</a>
+      <a href="live.html">Live Explorer</a>
+    </nav>
+
+    <!-- Top Hero Bar -->
+    <div class="hero-bar">
+      <div class="hero-metric">
+        <div class="label">Year</div>
+        <div class="val" id="pYear">0 / 20</div>
+      </div>
+      <div class="hero-metric budget">
+        <div class="label">Available Budget</div>
+        <div class="val" id="pBudget">$28M</div>
+      </div>
+      <div class="hero-forecast">
+        <div class="label">Next Year Forecast (~75% confidence)</div>
+        <div class="val" id="forecastText">Loading...</div>
+      </div>
+      <button class="btn-ghost" id="btnReset">Restart</button>
+    </div>
+
+    <div class="banner" id="endBanner">
+      <h3 id="endTitle">20-Year Career Complete</h3>
+      <p id="endBody" style="margin:0;font-size:0.95rem;"></p>
+    </div>
+
+    <div class="grid">
+      <!-- Primary Action Stage -->
+      <div class="card">
+        <div class="section-title">
+          <span>1. Watch Trust (Below 35% = Defection)</span>
+          <span id="streakBadge" style="color:var(--green);">Streak: 0 / 3</span>
+        </div>
+        <div class="boxes">
+          <div class="box" id="portBox">
+            <div class="box-top"><span class="port-tag">Port Hubs</span><span id="portTrust">70%</span></div>
+            <div class="box-meta"><span>GDP: <b id="portGdp">$5,800M</b></span><span id="portFund">+$8M/yr</span></div>
+            <div class="bar"><div class="bar-fill" id="portTrustBar" style="width:70%;background:var(--accent);"></div></div>
+            <span class="defect-badge">DEFECTED — $0 FUNDING</span>
+          </div>
+          <div class="box" id="coastBox">
+            <div class="box-top"><span class="coast-tag">Rural Coast</span><span id="coastTrust">48%</span></div>
+            <div class="box-meta"><span>GDP: <b id="coastGdp">$2,400M</b></span><span id="coastFund">+$3M/yr</span></div>
+            <div class="bar"><div class="bar-fill" id="coastTrustBar" style="width:48%;background:var(--gold);"></div></div>
+            <span class="defect-badge">DEFECTED — $0 FUNDING</span>
+          </div>
+        </div>
+
+        <div class="section-title">
+          <span>2. Choose Investments</span>
+          <span id="sensorLvl" style="color:var(--accent);">Sensors Lv 1 / 8</span>
+        </div>
+        <div class="actions">
+          <button class="act" id="actSensor">
+            <span class="title">Basin Sensors <span class="cost" id="sensorCostLabel">$10M</span></span>
+            <span class="desc">Early warning cuts all hazard damage</span>
+          </button>
+          <button class="act" id="actPortDef">
+            <span class="title">Port Surge Wall <span class="cost">$11M</span></span>
+            <span class="desc">Shields Ports + trust · <b id="portDefLvl">Lv 0 / 6</b></span>
+          </button>
+          <button class="act" id="actCoastDef">
+            <span class="title">Booms &amp; WW <span class="cost">$11M</span></span>
+            <span class="desc">Shields Coast + trust · <b id="coastDefLvl">Lv 0 / 6</b></span>
+          </button>
+          <button class="act" id="actDiplomacy">
+            <span class="title">Emergency Summit <span class="cost">$9M</span></span>
+            <span class="desc">+12% Trust to both sides right now</span>
+          </button>
+        </div>
+
+        <button class="bailout-btn" id="btnBailout">
+          Emergency Federal Bailout (1&times; per run): +$18M &amp; +10% Trust
+        </button>
+
+        <div class="section-title"><span>3. Set Posture &amp; Advance</span></div>
+        <div class="posture-row">
+          <button id="posPrecaution" class="active">Precautionary<span class="desc">Close early · protects Trust</span></button>
+          <button id="posEconomy">Pro-Economy<span class="desc">Stay open · risky if wrong</span></button>
+        </div>
+        <button class="run-btn" id="btnRun">Run Year 1 &rarr;</button>
+      </div>
+
+      <!-- Secondary Trends & Log -->
+      <div class="card">
+        <div class="section-title"><span>Trust Trajectory (%)</span></div>
+        <svg id="chartTrust" viewBox="0 0 360 140"></svg>
+        <div class="legend">
+          <span><i class="dot" style="background:var(--accent)"></i>Port</span>
+          <span><i class="dot" style="background:var(--gold)"></i>Coast</span>
+          <span><i class="dot" style="background:var(--red)"></i>35% Cliff</span>
+        </div>
+
+        <div class="section-title"><span>Total GDP Index (%)</span><span id="totSavedLost" style="color:var(--muted);"></span></div>
+        <svg id="chartGdp" viewBox="0 0 360 140"></svg>
+        <div class="legend">
+          <span><i class="dot" style="background:var(--accent)"></i>Port</span>
+          <span><i class="dot" style="background:var(--gold)"></i>Coast</span>
+          <span><i class="dot" style="background:var(--green)"></i>Total</span>
+        </div>
+
+        <div class="section-title"><span>Career Log (Y1 &rarr; Y20)</span></div>
+        <div class="log" id="eventLog"></div>
+      </div>
+    </div>
+
+    <p class="foot-note">
+      Stylized 2-box governance prototype — dollar figures and probabilities are illustrative for gameplay.
+      See <a href="learn.html">Learn</a> for cited WA &amp; BC data.
+    </p>
+  </div>
+
+  <div class="modal-backdrop" id="dilemmaModal">
+    <div class="modal">
+      <div style="font-size:0.75rem;font-weight:800;color:var(--gold);text-transform:uppercase;letter-spacing:0.08em;">Stakeholder Dilemma</div>
+      <h3 id="dTitle">Title</h3>
+      <p id="dBody">Body</p>
+      <div class="choices" id="dChoices"></div>
+    </div>
+  </div>
+
+  <script>
+    const MAX_YEARS = 20, BASE_PORT_GDP = 5800, BASE_COAST_GDP = 2400;
+    const DILEMMAS = [
+      { title: "Tanker Expansion Hearing", body: "Shipping terminals want to double night transits through Haro Strait. Rural Coast communities threaten to boycott your shellfish data.", choices: [
+        { label: "Approve with escort tugs", desc: "Budget +$12M, Port +6%, Coast -10%", fn: (s) => { s.budget += 12; adj(s, 0.06, -0.10); } },
+        { label: "Demand sensor ring first", desc: "Sensors +1 (free!), Port -11%, Coast +10%", fn: (s) => { s.sensors = Math.min(8, s.sensors + 1); adj(s, -0.11, 0.10); } }
+      ]},
+      { title: "Fraser River Wastewater Grant", body: "Ottawa offers a matching grant for stormwater upgrades—if you redirect $8M from your own operating budget this year.", choices: [
+        { label: "Match the grant ($8M)", desc: "Budget -$8M, Coast Defense +2, Coast +9%", fn: (s) => { s.budget = Math.max(0, s.budget - 8); s.coastDef = Math.min(6, s.coastDef + 2); adj(s, 0.01, 0.09); } },
+        { label: "Pass & save cash for buoys", desc: "No cost, Coast -9%, Port +2%", fn: (s) => { adj(s, 0.02, -0.09); } }
+      ]},
+      { title: "Closed-Data Ultimatum", body: "Port operators offer $15M in private funding—if you delay releasing raw spill-plume data to the public by 48 hours.", choices: [
+        { label: "Accept the private check", desc: "Budget +$15M, Port +5%, Coast -14%", fn: (s) => { s.budget += 15; adj(s, 0.05, -0.14); } },
+        { label: "Keep all ocean data open", desc: "Coast +12%, Port -7%", fn: (s) => { adj(s, -0.07, 0.12); } }
+      ]},
+      { title: "Marine Heatwave Closure Fight", body: "A warm-water HAB is spiking near key shellfish beds. Early closure protects health but hurts peak summer tourism.", choices: [
+        { label: "Force early closure", desc: "Coast GDP -3%, Coast +10%, Port -3%", fn: (s) => { s.coastGdp *= 0.97; adj(s, -0.03, 0.10); } },
+        { label: "Wait for lab confirmation", desc: "Budget +$6M, Coast -12%, Port +4%", fn: (s) => { s.budget += 6; adj(s, 0.04, -0.12); } }
+      ]}
+    ];
+
+    function adj(s, dp, dc) {
+      s.portTrust = Math.max(0.08, Math.min(0.98, s.portTrust + dp));
+      s.coastTrust = Math.max(0.08, Math.min(0.98, s.coastTrust + dc));
+    }
+    function getSensorCost() { return 10 + Math.max(0, state.sensors - 1) * 2; }
+    function appendLog(html) {
+      const logEl = document.getElementById("eventLog");
+      const entry = document.createElement("div");
+      entry.className = "log-entry"; entry.innerHTML = html;
+      logEl.appendChild(entry); logEl.scrollTop = logEl.scrollHeight;
+    }
+
+    let state = null, posture = "precaution", nextForecast = null, dilemmaQueue = [];
+
+    function rollForecast(year) {
+      const cb = year > 9 ? 0.14 : 0, r = Math.random();
+      if (r < 0.28 + cb * 0.3) return { type: "oil", label: "Oil Spill", hint: "High tanker traffic — Oil Spill risk elevated!" };
+      if (r < 0.58 + cb * 0.6) return { type: "hab", label: "HAB Bloom", hint: "Warm water — HAB bloom likely!" };
+      if (r < 0.84 + cb) return { type: "surge", label: "Storm Surge", hint: "Deep Pacific low — Storm Surge alert!" };
+      return { type: "calm", label: "Quiet Year", hint: "Mild pattern — likely a calm recovery year." };
+    }
+
+    function initGame() {
+      dilemmaQueue = [...DILEMMAS].sort(() => Math.random() - 0.5);
+      state = {
+        year: 0, budget: 28, sensors: 1, portDef: 0, coastDef: 0,
+        portGdp: BASE_PORT_GDP, coastGdp: BASE_COAST_GDP,
+        portTrust: 0.70, coastTrust: 0.48, totalLost: 0, totalSaved: 0,
+        lastPortFund: 8, lastCoastFund: 3, compactStreak: 0, bailoutUsed: false,
+        history: [{ y: 0, pt: 70, ct: 48, pg: 100, cg: 100, tg: 100 }]
+      };
+      nextForecast = rollForecast(1);
+      document.getElementById("endBanner").classList.remove("show");
+      document.getElementById("eventLog").innerHTML = "";
+      appendLog(`<span style="color:var(--muted);">Y0: Career started. Watch the top bar, spend carefully, and advance each year.</span>`);
+      render();
+    }
+
+    function spend(cost, fn) {
+      if (state.year >= MAX_YEARS || state.budget < cost) return;
+      state.budget -= cost; fn(); render();
+    }
+
+    document.getElementById("actSensor").onclick = () => { if (state.sensors < 8) spend(getSensorCost(), () => { state.sensors += 1; }); };
+    document.getElementById("actPortDef").onclick = () => { if (state.portDef < 6) spend(11, () => { state.portDef += 1; adj(state, 0.05, 0); }); };
+    document.getElementById("actCoastDef").onclick = () => { if (state.coastDef < 6) spend(11, () => { state.coastDef += 1; adj(state, 0, 0.07); }); };
+    document.getElementById("actDiplomacy").onclick = () => spend(9, () => adj(state, 0.12, 0.12));
+    document.getElementById("btnBailout").onclick = () => {
+      if (state.bailoutUsed || state.year >= MAX_YEARS) return;
+      state.bailoutUsed = true; state.budget += 18; adj(state, 0.10, 0.10);
+      appendLog(`<b>Y${state.year}</b> <span class="tag tag-compact">Bailout</span> +$18M &amp; +10% Trust to both sides.`);
+      render();
+    };
+    document.getElementById("posPrecaution").onclick = () => {
+      posture = "precaution";
+      document.getElementById("posPrecaution").classList.add("active");
+      document.getElementById("posEconomy").classList.remove("active");
+    };
+    document.getElementById("posEconomy").onclick = () => {
+      posture = "economy";
+      document.getElementById("posEconomy").classList.add("active");
+      document.getElementById("posPrecaution").classList.remove("active");
+    };
+
+    function maybeShowDilemma() {
+      if (!dilemmaQueue.length || state.year >= MAX_YEARS) return;
+      const d = dilemmaQueue.pop();
+      document.getElementById("dTitle").textContent = d.title;
+      document.getElementById("dBody").textContent = d.body;
+      const cEl = document.getElementById("dChoices"); cEl.innerHTML = "";
+      d.choices.forEach((ch) => {
+        const b = document.createElement("button");
+        b.innerHTML = `<b>${ch.label}</b><span class="desc">${ch.desc}</span>`;
+        b.onclick = () => {
+          ch.fn(state);
+          document.getElementById("dilemmaModal").classList.remove("show");
+          appendLog(`<b>Y${state.year}</b> <span class="tag tag-dilemma">Dilemma</span> ${d.title}: <i>${ch.label}</i>`);
+          render();
+        };
+        cEl.appendChild(b);
+      });
+      document.getElementById("dilemmaModal").classList.add("show");
+    }
+
+    function runYear() {
+      if (state.year >= MAX_YEARS) return;
+      state.year += 1;
+      const event = Math.random() < 0.75 ? nextForecast : rollForecast(state.year);
+      const { type, label } = event;
+      const sev = type === "calm" ? 0 : 0.65 + Math.random() * 0.60;
+      const sf = Math.max(0.20, 1.0 - 0.105 * state.sensors);
+      const pdf = Math.max(0.42, 1.0 - 0.095 * state.portDef);
+      const cdf = Math.max(0.42, 1.0 - 0.095 * state.coastDef);
+
+      let rawP = 0, rawC = 0;
+      if (type === "oil") { rawP = state.portGdp * 0.075 * sev; rawC = state.coastGdp * 0.13 * sev; }
+      if (type === "hab") { rawP = state.portGdp * 0.02 * sev; rawC = state.coastGdp * 0.15 * sev; }
+      if (type === "surge") { rawP = state.portGdp * 0.085 * sev; rawC = state.coastGdp * 0.08 * sev; }
+
+      const actP = rawP * sf * pdf, actC = rawC * sf * cdf;
+      const savP = rawP - actP, savC = rawC - actC;
+      state.totalLost += actP + actC; state.totalSaved += savP + savC;
+
+      const pDrag = posture === "precaution" ? state.portGdp * 0.015 : 0;
+      const cDrag = posture === "precaution" ? state.coastGdp * 0.01 : 0;
+      state.portGdp = Math.min(BASE_PORT_GDP * 1.15, Math.max(BASE_PORT_GDP * 0.45, state.portGdp * 1.02 - actP * 0.45 - pDrag));
+      state.coastGdp = Math.min(BASE_COAST_GDP * 1.15, Math.max(BASE_COAST_GDP * 0.40, state.coastGdp * 1.02 - actC * 0.50 - cDrag));
+
+      if (type === "calm") adj(state, posture === "precaution" ? -0.02 : 0.02, 0.02);
+      else {
+        const m = posture === "economy" ? 1.55 : 0.72, b = state.sensors >= 3 ? 0.04 : 0.01;
+        adj(state, -(actP / BASE_PORT_GDP) * 2.4 * m + b, -(actC / BASE_COAST_GDP) * 2.6 * m + b);
+      }
+
+      let bonus = 0;
+      if (state.portTrust >= 0.55 && state.coastTrust >= 0.55) {
+        state.compactStreak += 1;
+        if (state.compactStreak >= 3) { bonus = 10; state.compactStreak = 0; }
+      } else state.compactStreak = 0;
+
+      state.lastPortFund = state.portTrust < 0.35 ? 0 : Math.round((4 + savP * 0.038) * state.portTrust);
+      state.lastCoastFund = state.coastTrust < 0.35 ? 0 : Math.round((2 + savC * 0.048) * state.coastTrust);
+      const totalFund = 5 + state.lastPortFund + state.lastCoastFund + bonus;
+      state.budget += totalFund;
+
+      const pg = Math.round((state.portGdp / BASE_PORT_GDP) * 100);
+      const cg = Math.round((state.coastGdp / BASE_COAST_GDP) * 100);
+      const tg = Math.round(((state.portGdp + state.coastGdp) / (BASE_PORT_GDP + BASE_COAST_GDP)) * 100);
+      state.history.push({ y: state.year, pt: Math.round(state.portTrust * 100), ct: Math.round(state.coastTrust * 100), pg, cg, tg });
+
+      appendLog(`<b>Y${state.year}</b> <span class="tag tag-${type}">${label}</span> ` +
+        (type === "calm" ? `Recovery. Funding <b>+$${totalFund}M</b>.` : `Lost <b>$${Math.round(actP + actC)}M</b>, saved <b style="color:var(--green)">$${Math.round(savP + savC)}M</b>. Funding <b>+$${totalFund}M</b>.`));
+      if (bonus > 0) appendLog(`<b>Y${state.year}</b> <span class="tag tag-compact">Compact!</span> 3-year streak: <b>+$10M</b>!`);
+
+      nextForecast = rollForecast(state.year + 1);
+      if (state.year >= MAX_YEARS) {
+        const avgT = Math.round(((state.portTrust + state.coastTrust) / 2) * 100);
+        document.getElementById("endTitle").textContent = `20-Year Career Complete`;
+        document.getElementById("endBody").innerHTML = `Final GDP Index: <b>${tg}%</b> · Avg Trust: <b>${avgT}%</b> · Saved: <b>$${Math.round(state.totalSaved)}M</b>.`;
+        document.getElementById("endBanner").classList.add("show");
+      } else if ([3, 7, 12, 16].includes(state.year)) maybeShowDilemma();
+      render();
+    }
+
+    function drawChart(id, series, yMin, yMax, refs) {
+      const svg = document.getElementById(id), w = 360, h = 140, padL = 28, padR = 10, padT = 10, padB = 18;
+      const toX = (y) => padL + (y / MAX_YEARS) * (w - padL - padR);
+      const toY = (v) => h - padB - ((Math.max(yMin, Math.min(yMax, v)) - yMin) / (yMax - yMin)) * (h - padT - padB);
+      const g = refs.map((r) =>
+        `<line x1="${padL}" y1="${toY(r.v)}" x2="${w - padR}" y2="${toY(r.v)}" stroke="${r.c || "#e2e8f0"}" stroke-dasharray="${r.d || "3,3"}" />` +
+        `<text x="2" y="${toY(r.v) + 3}" fill="${r.lc || "#64748b"}" font-size="9">${r.v}</text>`
+      ).join("");
+      const p = series.map((s) => `<polyline fill="none" stroke="${s.c}" stroke-width="${s.w || 2.4}" points="${state.history.map((d) => `${toX(d.y)},${toY(d[s.k])}`).join(" ")}" />`).join("");
+      svg.innerHTML = g + p;
+    }
+
+    function render() {
+      document.getElementById("pYear").textContent = `${state.year} / ${MAX_YEARS}`;
+      document.getElementById("pBudget").textContent = `$${state.budget}M`;
+      document.getElementById("forecastText").textContent = state.year >= MAX_YEARS ? "Career finished." : nextForecast.hint;
+      document.getElementById("streakBadge").textContent = `Compact Streak: ${state.compactStreak} / 3`;
+      document.getElementById("totSavedLost").textContent = `Saved $${Math.round(state.totalSaved)}M · Lost $${Math.round(state.totalLost)}M`;
+
+      const pt = Math.round(state.portTrust * 100), ct = Math.round(state.coastTrust * 100);
+      document.getElementById("portTrust").textContent = `${pt}%`;
+      document.getElementById("coastTrust").textContent = `${ct}%`;
+      document.getElementById("portTrustBar").style.width = `${pt}%`;
+      document.getElementById("coastTrustBar").style.width = `${ct}%`;
+      document.getElementById("portGdp").textContent = `$${Math.round(state.portGdp).toLocaleString()}M`;
+      document.getElementById("coastGdp").textContent = `$${Math.round(state.coastGdp).toLocaleString()}M`;
+      document.getElementById("portFund").textContent = `+$${state.lastPortFund}M/yr`;
+      document.getElementById("coastFund").textContent = `+$${state.lastCoastFund}M/yr`;
+      document.getElementById("portBox").classList.toggle("defect", pt < 35);
+      document.getElementById("coastBox").classList.toggle("defect", ct < 35);
+
+      const sCost = getSensorCost();
+      document.getElementById("sensorLvl").textContent = `Sensors Lv ${state.sensors} / 8`;
+      document.getElementById("sensorCostLabel").textContent = `$${sCost}M`;
+      document.getElementById("portDefLvl").textContent = `Lv ${state.portDef} / 6`;
+      document.getElementById("coastDefLvl").textContent = `Lv ${state.coastDef} / 6`;
+      document.getElementById("actSensor").disabled = state.budget < sCost || state.sensors >= 8 || state.year >= MAX_YEARS;
+      document.getElementById("actPortDef").disabled = state.budget < 11 || state.portDef >= 6 || state.year >= MAX_YEARS;
+      document.getElementById("actCoastDef").disabled = state.budget < 11 || state.coastDef >= 6 || state.year >= MAX_YEARS;
+      document.getElementById("actDiplomacy").disabled = state.budget < 9 || state.year >= MAX_YEARS;
+      document.getElementById("btnBailout").disabled = state.bailoutUsed || state.year >= MAX_YEARS;
+      document.getElementById("btnRun").disabled = state.year >= MAX_YEARS;
+      document.getElementById("btnRun").textContent = state.year >= MAX_YEARS ? "Career Complete" : `Run Year ${state.year + 1} →`;
+
+      drawChart("chartTrust", [{ k: "pt", c: "#0284c7" }, { k: "ct", c: "#d97706" }], 0, 100, [
+        { v: 25 }, { v: 35, c: "#dc2626", d: "4,2", lc: "#dc2626" }, { v: 55 }, { v: 80 }
+      ]);
+      drawChart("chartGdp", [{ k: "pg", c: "#0284c7" }, { k: "cg", c: "#d97706" }, { k: "tg", c: "#059669", w: 2.8 }], 40, 115, [
+        { v: 50 }, { v: 75 }, { v: 100, c: "#94a3b8", d: "4,2" }
+      ]);
+    }
+
+    document.getElementById("btnRun").onclick = runYear;
+    document.getElementById("btnReset").onclick = initGame;
+    initGame();
+  </script>
+</body>
+</html>

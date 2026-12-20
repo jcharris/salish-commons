@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Salish Commons — Explore, Learn &amp; Play</title>
+  <style>
+    :root {
+      --bg: #f4f6f8;
+      --card: #ffffff;
+      --border: #dce3ea;
+      --text: #0f172a;
+      --muted: #475569;
+      --accent: #0369a1;
+      --accent-soft: #e0f2fe;
+      --gold: #b45309;
+      --purple: #6d28d9;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      background:
+        linear-gradient(180deg, rgba(240,249,255,0.88) 0%, rgba(244,246,248,0.96) 55%, #f4f6f8 100%);
+      color: var(--text);
+      line-height: 1.55;
+      min-height: 100vh;
+    }
+    .wrap {
+      max-width: 1040px;
+      margin: 0 auto;
+      padding: 44px 20px 56px;
+    }
+    header {
+      text-align: center;
+      margin-bottom: 36px;
+    }
+    .eyebrow {
+      display: inline-block;
+      padding: 4px 12px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      margin-bottom: 12px;
+    }
+    h1 {
+      margin: 0 0 10px;
+      font-size: clamp(28px, 4vw, 40px);
+      letter-spacing: -0.025em;
+      color: #0c4a6e;
+    }
+    header p {
+      margin: 0 auto;
+      max-width: 650px;
+      font-size: 16px;
+      color: var(--muted);
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+      gap: 18px;
+      margin-bottom: 26px;
+    }
+    a.mode-card {
+      display: flex;
+      flex-direction: column;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 22px 20px;
+      text-decoration: none;
+      color: inherit;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
+      transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+    }
+    a.mode-card:hover {
+      transform: translateY(-3px);
+      border-color: var(--accent);
+      box-shadow: 0 10px 24px rgba(3, 105, 161, 0.11);
+    }
+    .step-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+    .step {
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+    }
+    .badge {
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+    .b-cited { background: #e6f4ea; color: #137333; }
+    .b-sim   { background: #fef3c7; color: var(--gold); }
+    .b-proto { background: #ede9fe; color: var(--purple); }
+    .b-live  { background: #e0f2fe; color: var(--accent); }
+
+    .mode-card h2 {
+      margin: 0 0 8px;
+      font-size: 18px;
+      color: var(--text);
+    }
+    .mode-card p {
+      margin: 0 0 16px;
+      font-size: 13.5px;
+      color: var(--muted);
+      flex: 1;
+    }
+    .cta {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--accent);
+    }
+
+    .notes {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px 22px;
+      font-size: 13.5px;
+      color: var(--muted);
+      margin-bottom: 18px;
+    }
+    .notes strong { color: var(--text); }
+    .notes a { color: var(--accent); text-decoration: none; font-weight: 600; }
+    .notes a:hover { text-decoration: underline; }
+
+    .collab {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 14px;
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      border-radius: 12px;
+      padding: 18px 22px;
+      font-size: 13.5px;
+      color: #1e3a8a;
+    }
+    .collab h3 { margin: 0 0 3px; font-size: 15px; color: #0c4a6e; }
+    .collab p { margin: 0; color: #334155; font-size: 13px; }
+    .collab-btns { display: flex; flex-wrap: wrap; gap: 10px; }
+    .collab-btns a {
+      display: inline-block;
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 700;
+      text-decoration: none;
+    }
+    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-primary:hover { background: #0284c7; }
+    .btn-outline { background: #fff; color: var(--accent); border: 1px solid #93c5fd; }
+    .btn-outline:hover { background: #f0f9ff; }
+
+    footer {
+      text-align: center;
+      margin-top: 26px;
+      font-size: 12.5px;
+      color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <span class="eyebrow">Washington &middot; British Columbia</span>
+      <h1>Salish Commons</h1>
+      <p>
+        An interactive four-part suite exploring the shared economy, coastal hazards,
+        and ocean observing networks of the Salish Sea.
+      </p>
+    </header>
+
+    <section class="grid" aria-label="Modes">
+      <a class="mode-card" href="learn.html">
+        <div class="step-row">
+          <span class="step">01 &middot; Data</span>
+          <span class="badge b-cited">Published Data</span>
+        </div>
+        <h2>Learn the System</h2>
+        <p>
+          Side-by-side WA &amp; BC marine economy benchmarks, river-flood vs. coastal-surge
+          records, and risk-to-sector linkages with direct citations.
+        </p>
+        <span class="cta">Open Learn &rarr;</span>
+      </a>
+
+      <a class="mode-card" href="starter.html">
+        <div class="step-row">
+          <span class="step">02 &middot; Model</span>
+          <span class="badge b-sim">20-Year Sim</span>
+        </div>
+        <h2>Starter Governance Sim</h2>
+        <p>
+          A fast 2-box career balancing Port Hubs, Rural Coast, forecast uncertainty,
+          and stakeholder dilemmas around the 35% trust defection cliff.
+        </p>
+        <span class="cta">Play Starter Sim &rarr;</span>
+      </a>
+
+      <a class="mode-card" href="game.html">
+        <div class="step-row">
+          <span class="step">03 &middot; Strategy</span>
+          <span class="badge b-proto">Prototype</span>
+        </div>
+        <h2>Ocean Observatory Game</h2>
+        <p>
+          Build a neutral cross-border observing network over 20 years with tide gauges,
+          WQ buoys, HF radar, turn-based water-routed gliders, and partner waves.
+        </p>
+        <span class="cta">Play Observatory Game &rarr;</span>
+      </a>
+
+      <a class="mode-card" href="live.html">
+        <div class="step-row">
+          <span class="step">04 &middot; Map</span>
+          <span class="badge b-live">Interactive Map</span>
+        </div>
+        <h2>Live Basin Explorer</h2>
+        <p>
+          Explore the real Salish Sea basemap and regional boundary overlays spanning
+          Washington counties and British Columbia regional districts.
+        </p>
+        <span class="cta">Open Live Explorer &rarr;</span>
+      </a>
+    </section>
+
+    <section class="notes">
+      <strong>About the numbers:</strong> Dollar figures and flood records in
+      <a href="learn.html">Learn the System</a> are sourced from published WA, BC, and federal
+      reports. Dollar amounts, costs, and probabilities in the Starter Sim and Ocean Observatory
+      Game are stylized prototypes for gameplay and exploration.
+    </section>
+
+    <section class="collab">
+      <div>
+        <h3>Collaborate &amp; Feedback</h3>
+        <p>Spotted a data update, have ideas for the hex game, or want to help improve the Salish Sea model?</p>
+      </div>
+      <div class="collab-btns">
+        <a class="btn-primary" href="https://github.com/jcharris/salish-commons/issues" target="_blank" rel="noopener">Open an Issue ↗</a>
+        <a class="btn-outline" href="https://github.com/jcharris/salish-commons" target="_blank" rel="noopener">View on GitHub</a>
+      </div>
+    </section>
+
+    <footer>
+      Salish Commons &middot; Built for educational exploration. Not for navigation.
+    </footer>
+  </div>
+</body>
+</html>

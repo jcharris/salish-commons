@@ -1,0 +1,748 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Salish Commons — Ocean Observatory Game</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <style>
+    :root {
+      --panel: rgba(255, 255, 255, 0.95);
+      --border: #cbd5e1;
+      --text: #0f172a;
+      --muted: #475569;
+      --accent: #0284c7;
+      --accent-dark: #0369a1;
+      --gold: #d97706;
+      --green: #059669;
+      --purple: #7c3aed;
+      --red: #dc2626;
+    }
+    * { box-sizing: border-box; }
+    html, body, #map { height: 100%; margin: 0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--text); }
+
+    .nav-bar {
+      position: absolute; top: 12px; left: 56px; z-index: 1000;
+      display: flex; gap: 12px; background: var(--panel); padding: 8px 14px;
+      border-radius: 10px; border: 1px solid var(--border);
+      box-shadow: 0 4px 14px rgba(15,23,42,0.12); font-size: 13px; font-weight: 600;
+    }
+    .nav-bar a { color: var(--accent-dark); text-decoration: none; }
+    .nav-bar a:hover { text-decoration: underline; }
+
+    .hud {
+      position: absolute; top: 12px; right: 12px; z-index: 1000;
+      width: 332px; background: var(--panel); backdrop-filter: blur(8px);
+      border: 1px solid var(--border); border-radius: 14px; padding: 14px 16px;
+      box-shadow: 0 10px 28px rgba(15,23,42,0.16); font-size: 13px;
+      max-height: calc(100vh - 24px); overflow-y: auto;
+    }
+    .hud-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+    .hud-top h2 { margin: 0; font-size: 15px; }
+    .stage-pill {
+      background: #e0f2fe; color: #0369a1; font-size: 10.5px; font-weight: 800;
+      padding: 2px 8px; border-radius: 99px; text-transform: uppercase; letter-spacing: 0.04em;
+    }
+
+    .metrics { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+    .m-box { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 7px 10px; }
+    .m-box .lbl { font-size: 10px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); font-weight: 700; }
+    .m-box .val { font-size: 16.5px; font-weight: 800; color: #0c4a6e; }
+    .m-box.budget .val { color: var(--green); }
+
+    .forecast {
+      background: #eff6ff; border: 1px solid #93c5fd; border-left: 4px solid var(--accent);
+      border-radius: 8px; padding: 7px 10px; font-size: 12px; margin-bottom: 10px;
+    }
+    .forecast b { color: #1e3a8a; }
+    .maint-alert {
+      display: none; background: #fffbeb; border: 1px solid #fcd34d; border-left: 4px solid var(--gold);
+      border-radius: 8px; padding: 6px 10px; font-size: 11.5px; color: #92400e; margin-bottom: 10px;
+    }
+    .maint-alert.show { display: block; }
+
+    .sec-lbl {
+      font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em;
+      color: var(--muted); margin: 10px 0 5px; display: flex; justify-content: space-between; align-items: center;
+    }
+    .tools { display: grid; gap: 6px; margin-bottom: 10px; }
+    button.tool {
+      width: 100%; padding: 8px 10px; border-radius: 9px;
+      background: #fff; border: 1.5px solid #cbd5e1; cursor: pointer;
+      text-align: left; transition: border-color 0.12s, background 0.12s;
+    }
+    button.tool:hover:not(:disabled) { border-color: var(--accent); }
+    button.tool.active { background: #e0f2fe; border-color: var(--accent); }
+    button.tool:disabled { opacity: 0.45; cursor: not-allowed; background: #f1f5f9; }
+    button.tool .top { display: flex; justify-content: space-between; font-size: 12.5px; font-weight: 700; }
+    button.tool .cost { color: var(--gold); }
+    button.tool .desc { display: block; font-size: 11px; color: var(--muted); margin-top: 2px; }
+
+    .run-btn {
+      width: 100%; padding: 11px; border-radius: 10px; border: none;
+      background: var(--accent); color: #fff; font-size: 14px; font-weight: 800;
+      cursor: pointer; box-shadow: 0 4px 12px rgba(2,132,199,0.28);
+    }
+    .run-btn:hover:not(:disabled) { background: var(--accent-dark); }
+    .run-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .log {
+      margin-top: 10px; max-height: 130px; overflow-y: auto;
+      background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px;
+      padding: 6px 8px; font-size: 11.5px; color: #334155;
+    }
+    .log div { padding: 3px 0; border-bottom: 1px solid #eef2f7; }
+    .log div:last-child { border-bottom: none; }
+
+    .board-status { font-size: 11px; color: var(--muted); margin-top: 8px; text-align: center; }
+
+    .hint-pill {
+      position: absolute; bottom: 16px; left: 50%; transform: translateX(-50%);
+      z-index: 1000; background: rgba(15, 23, 42, 0.9); color: #f8fafc;
+      padding: 7px 14px; border-radius: 999px; font-size: 12.5px; font-weight: 600;
+      pointer-events: none; display: none;
+    }
+    .hint-pill.show { display: block; }
+
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(15, 23, 42, 0.52);
+      backdrop-filter: blur(4px); display: none; align-items: center;
+      justify-content: center; padding: 16px; z-index: 2000;
+    }
+    .modal-backdrop.show { display: flex; }
+    .modal {
+      max-width: 490px; width: 100%; background: #fff; border-top: 6px solid var(--accent);
+      border-radius: 14px; padding: 22px 24px; box-shadow: 0 24px 60px rgba(15, 23, 42, 0.25);
+    }
+    .modal h3 { margin: 0 0 6px; font-size: 1.25rem; }
+    .modal .verdict {
+      display: inline-block; padding: 3px 10px; border-radius: 99px; font-size: 11px;
+      font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 8px;
+    }
+    .verdict.good { background: #dcfce7; color: #166534; }
+    .verdict.mid  { background: #fef3c7; color: #92400e; }
+    .verdict.bad  { background: #fee2e2; color: #991b1b; }
+    .modal p { margin: 0 0 14px; font-size: 0.92rem; color: var(--muted); }
+    .choices { display: grid; gap: 9px; }
+    .choices button {
+      padding: 11px 14px; border-radius: 10px; background: #f8fafc;
+      border: 1.5px solid #cbd5e1; text-align: left; cursor: pointer; font-size: 0.92rem;
+    }
+    .choices button:hover { border-color: var(--accent); background: #eff6ff; }
+    .choices .desc { display: block; font-size: 0.78rem; color: var(--muted); margin-top: 2px; }
+
+    .partner-dot {
+      width: 13px; height: 13px; border-radius: 50%;
+      background: #f59e0b; border: 2px solid #fff;
+      box-shadow: 0 0 8px rgba(245,158,11,0.75);
+      transition: transform 0.12s, background 0.12s;
+    }
+    .partner-dot.urgent { background: #ef4444; box-shadow: 0 0 12px rgba(239,68,68,0.95); }
+    .partner-dot.sub { background: #059669; box-shadow: 0 0 9px rgba(5,150,105,0.9); }
+    .partner-dot.expired { background: #64748b; opacity: 0.55; box-shadow: none; }
+    .partner-dot.preview-hit {
+      background: #22c55e; transform: scale(1.45);
+      box-shadow: 0 0 14px rgba(34,197,94,1);
+    }
+    .partner-dot.hub { background: #0284c7; width: 15px; height: 15px; box-shadow: 0 0 10px rgba(2,132,199,0.9); }
+    .glider-dot {
+      width: 11px; height: 11px; border-radius: 50%;
+      background: #0ea5e9; border: 2px solid #fff;
+      box-shadow: 0 0 9px rgba(14,165,233,0.95);
+    }
+  </style>
+</head>
+<body>
+  <div id="map"></div>
+
+  <nav class="nav-bar">
+    <a href="index.html">&larr; Home</a>
+    <a href="learn.html">Learn</a>
+    <a href="starter.html">Starter</a>
+    <a href="live.html">Live</a>
+  </nav>
+
+  <div class="hint-pill" id="hintPill">Move mouse over map to preview coverage — green dots will subscribe</div>
+
+  <div class="hud">
+    <div class="hud-top">
+      <h2>Salish Observatory</h2>
+      <span class="stage-pill">20-Yr Career</span>
+    </div>
+
+    <div class="metrics">
+      <div class="m-box"><div class="lbl">Year</div><div class="val" id="mYear">0 / 20</div></div>
+      <div class="m-box budget"><div class="lbl">Budget</div><div class="val" id="mBudget">$1.50M</div></div>
+      <div class="m-box"><div class="lbl">Subscribers</div><div class="val" id="mSubs">0 / 3</div></div>
+      <div class="m-box"><div class="lbl">Annual Net</div><div class="val" id="mNet">+$0K</div></div>
+    </div>
+
+    <div class="forecast">
+      <b>Next Year Outlook:</b> <span id="mForecast">Pick a starting hub...</span>
+    </div>
+
+    <div class="maint-alert" id="maintAlert">
+      <b>Calibration Overhaul Next Year:</b> Offshore sensors incur a 15% maintenance fee every 5 years (Y5, Y10, Y15).
+    </div>
+
+    <div class="sec-lbl">
+      <span>Deploy Observing Assets</span>
+      <button id="btnReset" style="border:0;background:none;color:var(--accent);font-weight:700;cursor:pointer;font-size:10.5px;">Restart</button>
+    </div>
+
+    <div class="tools">
+      <button class="tool" data-tool="tide">
+        <span class="top"><span>📏 Tide Gauge</span><span class="cost">$100K</span></span>
+        <span class="desc">Coast pin · 12 km reach · $20K/yr O&amp;M</span>
+      </button>
+      <button class="tool" data-tool="buoy">
+        <span class="top"><span>🟡 WQ / Met Buoy</span><span class="cost">$600K</span></span>
+        <span class="desc">Water · 12 km ring · HABs &amp; runoff · $80K/yr</span>
+      </button>
+      <button class="tool" data-tool="radar">
+        <span class="top"><span>📡 HF Radar Pair</span><span class="cost">$1.20M</span></span>
+        <span class="desc">Headland · 38 km water-facing fan · $150K/yr</span>
+      </button>
+      <button class="tool" data-tool="glider">
+        <span class="top"><span>🚤 Bio-Sensor Glider</span><span class="cost">$450K</span></span>
+        <span class="desc">Water only · Steps on Run Year (18 km) · $120K/yr</span>
+      </button>
+      <button class="tool" data-tool="node">
+        <span class="top"><span>⚓ Cabled Subsea Node</span><span class="cost">$3.00M</span></span>
+        <span class="desc">Deep water · 22 km acoustic/quake · $220K/yr</span>
+      </button>
+    </div>
+
+    <button class="run-btn" id="btnRun" disabled>Run Year 1 &rarr;</button>
+    <div class="log" id="log"></div>
+    <div class="board-status" id="boardStatus">Checking for salish_board.json...</div>
+  </div>
+
+  <!-- Start Hub Modal -->
+  <div class="modal-backdrop show" id="startModal">
+    <div class="modal">
+      <h3>Found Your Observing Institute</h3>
+      <p>Start with a <b>$1.50M seed grant</b>. Only 3 partners request coverage in Year 0—new partners come online in waves at <b>Years 4, 8, and 12</b> with 4-year deadlines and signing bonuses.</p>
+      <div class="choices">
+        <button data-hub="south">
+          <b>South Hub (Inner Basin)</b>
+          <span class="desc">Sheltered bay corridor · Early Tide Gauge &amp; Buoy demand</span>
+        </button>
+        <button data-hub="island">
+          <b>Island Hub (Central Strait)</b>
+          <span class="desc">Open strait vantage · Great for HF Radar &amp; glider transects</span>
+        </button>
+        <button data-hub="north">
+          <b>North Hub (Delta &amp; Sound)</b>
+          <span class="desc">Major river mouth &amp; shipping · Strong late-game bonus upside</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- End-of-Career Modal -->
+  <div class="modal-backdrop" id="endModal">
+    <div class="modal">
+      <span class="verdict good" id="endBadge">Regional Lifeline</span>
+      <h3 id="endTitle">20-Year Career Complete</h3>
+      <p id="endSummary"></p>
+      <div class="choices">
+        <button id="btnPlayAgain"><b>Start a New 20-Year Run</b><span class="desc">Try a different starting hub or expansion pace</span></button>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    const MAX_YEARS = 20;
+
+    const map = L.map('map', {
+      center: [48.55, -123.15],
+      zoom: 8,
+      minZoom: 6,
+      maxZoom: 12,
+      preferCanvas: true
+    });
+
+    L.tileLayer('https://tiles.salishsea.io/images/316e3ac9b2c13c3f/{z}/{x}/{y}.webp', {
+      maxNativeZoom: 14,
+      keepBuffer: 4,
+      attribution: '<a href="https://protomaps.com">Protomaps</a> &copy; OSM · Depths: NOAA/NRCan/GEBCO. Not for navigation.'
+    }).addTo(map);
+
+    const TOOLS = {
+      tide:   { cost: 100,  om: 20,  rangeKm: 12, waterOnly: false, label: 'Tide Gauge',         icon: '📏', color: '#059669', offshore: false },
+      buoy:   { cost: 600,  om: 80,  rangeKm: 12, waterOnly: true,  label: 'WQ / Met Buoy',      icon: '🟡', color: '#d97706', offshore: true  },
+      radar:  { cost: 1200, om: 150, rangeKm: 38, waterOnly: false, label: 'HF Radar Pair',      icon: '📡', color: '#7c3aed', offshore: true  },
+      glider: { cost: 450,  om: 120, rangeKm: 18, waterOnly: true,  label: 'Bio-Sensor Glider',  icon: '🚤', color: '#0ea5e9', offshore: true  },
+      node:   { cost: 3000, om: 220, rangeKm: 22, waterOnly: true,  label: 'Cabled Subsea Node', icon: '⚓', color: '#0f172a', offshore: true  }
+    };
+
+    const START_HUBS = {
+      south:  { id: 'hub_s', name: 'South Hub',  lat: 47.61, lng: -122.36 },
+      island: { id: 'hub_i', name: 'Island Hub', lat: 48.43, lng: -123.36 },
+      north:  { id: 'hub_n', name: 'North Hub',  lat: 49.26, lng: -123.16 }
+    };
+
+    // Progressive partner waves: appearYear + 4-year signing window
+    const BASE_PARTNERS = [
+      // Wave 1 (Year 0 — Early Core)
+      { id: 'p1', name: 'Port Sector A',      lat: 47.27, lng: -122.44, pay: 300, bonus: 200, appear: 0, deadline: 5,  wants: ['tide', 'radar'],   wantText: '📏 Tide or 📡 Radar' },
+      { id: 'p2', name: 'Inlet District',     lat: 47.96, lng: -122.28, pay: 250, bonus: 180, appear: 0, deadline: 6,  wants: ['tide', 'buoy'],    wantText: '📏 Tide or 🟡 Buoy' },
+      { id: 'p3', name: 'Shellfish Bay',      lat: 48.18, lng: -122.74, pay: 280, bonus: 200, appear: 0, deadline: 6,  wants: ['buoy', 'glider'],  wantText: '🟡 Buoy or 🚤 Glider' },
+      // Wave 2 (Year 4 — Mid-Basin Expansion)
+      { id: 'p4', name: 'Channel Corridor',   lat: 48.53, lng: -123.08, pay: 340, bonus: 300, appear: 4, deadline: 9,  wants: ['radar', 'glider'], wantText: '📡 Radar or 🚤 Glider' },
+      { id: 'p5', name: 'North Bay Sector',   lat: 48.74, lng: -122.52, pay: 270, bonus: 220, appear: 4, deadline: 9,  wants: ['tide', 'buoy'],    wantText: '📏 Tide or 🟡 Buoy' },
+      // Wave 3 (Year 8 — Deep Strait & Delta)
+      { id: 'p6', name: 'West Strait Sector', lat: 48.32, lng: -123.85, pay: 360, bonus: 350, appear: 8, deadline: 13, wants: ['radar', 'node'],   wantText: '📡 Radar or ⚓ Node' },
+      { id: 'p7', name: 'Delta District',     lat: 49.04, lng: -123.18, pay: 370, bonus: 350, appear: 8, deadline: 13, wants: ['tide', 'buoy'],    wantText: '📏 Tide or 🟡 Buoy' },
+      // Wave 4 (Year 12 — Outer Basin)
+      { id: 'p8', name: 'Outer Basin Hub',    lat: 49.17, lng: -123.90, pay: 420, bonus: 450, appear: 12, deadline: 17, wants: ['glider', 'node'], wantText: '🚤 Glider or ⚓ Node' },
+      { id: 'p9', name: 'Deep Sound Outpost', lat: 49.42, lng: -124.22, pay: 440, bonus: 450, appear: 12, deadline: 17, wants: ['node', 'glider'], wantText: '⚓ Node or 🚤 Glider' }
+    ];
+
+    const hexLayer = L.layerGroup().addTo(map);
+    const previewLayer = L.layerGroup().addTo(map);
+    const partnerLayer = L.layerGroup().addTo(map);
+    const assetLayer = L.layerGroup().addTo(map);
+    const hazardLayer = L.layerGroup().addTo(map);
+
+    let board = null;
+    let waterCells = [];
+    let partnerMarkers = {};
+    let state = null;
+    let selectedTool = null;
+
+    function fmtMoney(k) {
+      return Math.abs(k) >= 1000 ? `$${(k / 1000).toFixed(2)}M` : `$${Math.round(k)}K`;
+    }
+
+    function haversineKm(lat1, lon1, lat2, lon2) {
+      const R = 6371, dLat = (lat2 - lat1) * Math.PI / 180, dLon = (lon2 - lon1) * Math.PI / 180;
+      const a = Math.sin(dLat/2)**2 + Math.cos(lat1*Math.PI/180)*Math.cos(lat2*Math.PI/180)*Math.sin(dLon/2)**2;
+      return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+
+    function logMsg(html) {
+      const el = document.getElementById('log');
+      const d = document.createElement('div');
+      d.innerHTML = html;
+      el.prepend(d);
+    }
+
+    fetch('salish_board.json')
+      .then(r => r.ok ? r.json() : null)
+      .then(data => {
+        if (!data || !data.lat) return;
+        board = data;
+        waterCells = [];
+        for (let i = 0; i < board.lat.length; i++) {
+          if (board.kind[i] === 0) waterCells.push(i);
+        }
+        renderSubtleHexGrid();
+        document.getElementById('boardStatus').textContent =
+          `Loaded salish_board.json (${board.meta.num_cells.toLocaleString()} hexes, water-only routing active)`;
+      })
+      .catch(() => {
+        document.getElementById('boardStatus').textContent =
+          'Standalone mode (add salish_board.json in root for H3 water routing)';
+      });
+
+    function renderSubtleHexGrid() {
+      hexLayer.clearLayers();
+      if (!board) return;
+      const step = Math.max(1, Math.floor(board.lat.length / 900));
+      for (let i = 0; i < board.lat.length; i += step) {
+        const isWater = board.kind[i] === 0;
+        L.circleMarker([board.lat[i], board.lng[i]], {
+          radius: 1.5, stroke: false,
+          fillColor: isWater ? '#0284c7' : '#64748b',
+          fillOpacity: selectedTool ? (TOOLS[selectedTool].waterOnly === isWater ? 0.35 : 0.05) : 0.09
+        }).addTo(hexLayer);
+      }
+    }
+
+    function findNearestCell(lat, lng, waterOnly) {
+      if (!board) return -1;
+      let best = -1, bestD = Infinity;
+      const pool = waterOnly ? waterCells : null;
+      const len = pool ? pool.length : board.lat.length;
+      for (let k = 0; k < len; k++) {
+        const i = pool ? pool[k] : k;
+        const d = (board.lat[i] - lat)**2 + (board.lng[i] - lng)**2;
+        if (d < bestD) { bestD = d; best = i; }
+      }
+      return best;
+    }
+
+    function buildGliderRoute(startIdx, fallbackLat, fallbackLng) {
+      if (board && startIdx >= 0) {
+        const route = [startIdx];
+        let cur = startIdx;
+        for (let step = 0; step < 9; step++) {
+          const wn = (board.neighbors[cur] || []).filter(n => board.kind[n] === 0 && !route.includes(n));
+          if (!wn.length) break;
+          cur = wn[Math.floor(Math.random() * wn.length)];
+          route.push(cur);
+        }
+        return route.map(i => [board.lat[i], board.lng[i]]);
+      }
+      return [
+        [fallbackLat, fallbackLng],
+        [fallbackLat + 0.05, fallbackLng + 0.08],
+        [fallbackLat + 0.10, fallbackLng + 0.02],
+        [fallbackLat + 0.05, fallbackLng - 0.06]
+      ];
+    }
+
+    function radarWedgeCoords(lat, lng, rangeKm) {
+      let targetLat = 48.55, targetLng = -123.15;
+      if (board && waterCells.length) {
+        const wi = findNearestCell(lat, lng, true);
+        if (wi >= 0 && haversineKm(lat, lng, board.lat[wi], board.lng[wi]) > 1) {
+          targetLat = board.lat[wi]; targetLng = board.lng[wi];
+        }
+      }
+      const baseBearing = Math.atan2(targetLng - lng, targetLat - lat);
+      const spread = 0.65;
+      const pts = [[lat, lng]];
+      for (let i = 0; i <= 10; i++) {
+        const b = baseBearing - spread + (2 * spread * i / 10);
+        const dLat = (rangeKm / 111) * Math.cos(b);
+        const dLng = (rangeKm / (111 * Math.cos(lat * Math.PI / 180))) * Math.sin(b);
+        pts.push([lat + dLat, lng + dLng]);
+      }
+      return pts;
+    }
+
+    function activePartners() {
+      return state.partners.filter(p => p.appear <= state.year);
+    }
+
+    function renderPartners() {
+      partnerLayer.clearLayers();
+      partnerMarkers = {};
+      if (state.hub) {
+        L.marker([state.hub.lat, state.hub.lng], {
+          icon: L.divIcon({ className: 'partner-dot hub', iconSize: [15, 15] })
+        }).addTo(partnerLayer).bindTooltip(`<b>${state.hub.name}</b> (Founding Hub)`);
+      }
+      activePartners().forEach(p => {
+        const left = p.deadline - state.year;
+        const cls = p.sub ? 'sub' : p.expired ? 'expired' : left <= 1 ? 'urgent' : '';
+        const m = L.marker([p.lat, p.lng], {
+          icon: L.divIcon({ className: `partner-dot ${cls}`, iconSize: [13, 13] })
+        }).addTo(partnerLayer).bindTooltip(
+          `<b>${p.name}</b><br>` +
+          (p.sub ? `✅ Subscribed (+${fmtMoney(p.pay)}/yr)` :
+           p.expired ? `❌ Window closed` :
+           `Needs: ${p.wantText}<br>Pays +${fmtMoney(p.pay)}/yr (+${fmtMoney(p.bonus)} bonus)<br><b>${left} yr${left === 1 ? '' : 's'} left</b>`)
+        );
+        partnerMarkers[p.id] = m;
+      });
+    }
+
+    function clearPreviewHighlights() {
+      previewLayer.clearLayers();
+      if (!state || !state.partners) return;
+      state.partners.forEach(p => {
+        const el = partnerMarkers[p.id]?.getElement();
+        if (el) el.classList.remove('preview-hit');
+      });
+    }
+
+    function updatePreview(latlng) {
+      clearPreviewHighlights();
+      if (!selectedTool || !state || !state.hub) return;
+      const meta = TOOLS[selectedTool];
+
+      if (selectedTool === 'radar') {
+        L.polygon(radarWedgeCoords(latlng.lat, latlng.lng, meta.rangeKm), {
+          color: meta.color, weight: 1.5, fillOpacity: 0.14, dashArray: '5,4', interactive: false
+        }).addTo(previewLayer);
+      } else {
+        L.circle(latlng, {
+          radius: meta.rangeKm * 1000, color: meta.color, weight: 1.5,
+          fillOpacity: 0.12, dashArray: '5,4', interactive: false
+        }).addTo(previewLayer);
+      }
+
+      activePartners().forEach(p => {
+        if (!p.sub && !p.expired && p.wants.includes(selectedTool) &&
+            haversineKm(latlng.lat, latlng.lng, p.lat, p.lng) <= meta.rangeKm) {
+          const el = partnerMarkers[p.id]?.getElement();
+          if (el) el.classList.add('preview-hit');
+        }
+      });
+    }
+
+    map.on('mousemove', (e) => {
+      if (selectedTool) updatePreview(e.latlng);
+    });
+
+    function checkSubscriptions(type, lat, lng, rangeKm) {
+      let gained = 0;
+      activePartners().forEach(p => {
+        if (!p.sub && !p.expired && p.wants.includes(type) &&
+            haversineKm(lat, lng, p.lat, p.lng) <= rangeKm) {
+          p.sub = true;
+          state.budget += p.bonus;
+          gained += 1;
+          logMsg(`🤝 <b>${p.name}</b> subscribed! (+${fmtMoney(p.pay)}/yr &amp; +${fmtMoney(p.bonus)} signing bonus)`);
+        }
+      });
+      if (gained > 0) renderPartners();
+    }
+
+    function placeAsset(type, latlng) {
+      const meta = TOOLS[type];
+      if (!state || !state.hub || state.budget < meta.cost || state.year >= MAX_YEARS) return;
+
+      let lat = latlng.lat, lng = latlng.lng, idx = -1;
+      if (board) {
+        idx = findNearestCell(lat, lng, meta.waterOnly);
+        if (idx >= 0) { lat = board.lat[idx]; lng = board.lng[idx]; }
+      }
+
+      state.budget -= meta.cost;
+      const asset = { type, lat, lng };
+
+      if (type === 'tide') {
+        asset.marker = L.marker([lat, lng], {
+          icon: L.divIcon({ html: `<div style="font-size:15px;text-align:center;">📏</div>`, iconSize: [16, 16] })
+        }).addTo(assetLayer).bindTooltip(`Tide Gauge ($20K/yr O&M)`);
+      } else if (type === 'buoy') {
+        asset.shape = L.circle([lat, lng], {
+          radius: 6000, color: meta.color, weight: 1.5, fillOpacity: 0.16
+        }).addTo(assetLayer);
+        asset.marker = L.marker([lat, lng], {
+          icon: L.divIcon({ html: `<div style="font-size:13px;text-align:center;">🟡</div>`, iconSize: [14, 14] })
+        }).addTo(assetLayer).bindTooltip(`WQ / Met Buoy ($80K/yr O&M)`);
+      } else if (type === 'radar') {
+        asset.shape = L.polygon(radarWedgeCoords(lat, lng, meta.rangeKm), {
+          color: meta.color, weight: 1.4, fillOpacity: 0.13, dashArray: '4,4'
+        }).addTo(assetLayer);
+        asset.marker = L.marker([lat, lng], {
+          icon: L.divIcon({ html: `<div style="font-size:15px;text-align:center;">📡</div>`, iconSize: [16, 16] })
+        }).addTo(assetLayer).bindTooltip(`HF Radar Pair ($150K/yr O&M)`);
+      } else if (type === 'glider') {
+        asset.route = buildGliderRoute(idx, lat, lng);
+        asset.loop = asset.route.concat([...asset.route].reverse().slice(1));
+        asset.stepIdx = 0;
+        asset.trackLine = L.polyline(asset.route, {
+          color: '#0ea5e9', weight: 2, dashArray: '3,4', opacity: 0.65
+        }).addTo(assetLayer);
+        asset.activeSeg = L.polyline([], { color: '#0369a1', weight: 4, opacity: 0.9 }).addTo(assetLayer);
+        asset.marker = L.marker([lat, lng], {
+          icon: L.divIcon({ className: 'glider-dot', iconSize: [11, 11] })
+        }).addTo(assetLayer).bindTooltip(`Bio-Sensor Glider (steps on Run Year)`);
+      } else if (type === 'node') {
+        asset.shape = L.circle([lat, lng], {
+          radius: 14000, color: '#0f172a', weight: 1.8, fillColor: '#0284c7', fillOpacity: 0.12
+        }).addTo(assetLayer);
+        asset.marker = L.marker([lat, lng], {
+          icon: L.divIcon({ html: `<div style="font-size:15px;text-align:center;">⚓</div>`, iconSize: [16, 16] })
+        }).addTo(assetLayer).bindTooltip(`Cabled Subsea Node ($220K/yr O&M)`);
+      }
+
+      state.assets.push(asset);
+      logMsg(`<b>Y${state.year}</b> Deployed <b>${meta.label}</b> (${fmtMoney(meta.cost)}).`);
+      checkSubscriptions(type, lat, lng, meta.rangeKm);
+
+      selectTool(null);
+      renderHud();
+    }
+
+    function selectTool(tool) {
+      selectedTool = selectedTool === tool ? null : tool;
+      document.querySelectorAll('button.tool').forEach(b => b.classList.toggle('active', b.dataset.tool === selectedTool));
+      document.getElementById('hintPill').classList.toggle('show', !!selectedTool);
+      map.getContainer().style.cursor = selectedTool ? 'crosshair' : '';
+      clearPreviewHighlights();
+      if (board) renderSubtleHexGrid();
+    }
+
+    document.querySelectorAll('button.tool').forEach(btn => {
+      btn.addEventListener('click', () => {
+        if (!btn.disabled) selectTool(btn.dataset.tool);
+      });
+    });
+
+    map.on('click', (e) => {
+      if (selectedTool) placeAsset(selectedTool, e.latlng);
+    });
+
+    function rollEvent() {
+      const pool = activePartners().filter(p => !p.expired);
+      const target = pool.length ? pool[Math.floor(Math.random() * pool.length)] : state.partners[0];
+      const r = Math.random();
+      if (r < 0.45) return { type: 'calm',  label: 'Routine Season', target: null, color: '#0284c7' };
+      if (r < 0.73) return { type: 'surge', label: 'Surge / Flood',  target,       color: '#dc2626' };
+      if (r < 0.95) return { type: 'hab',   label: 'HAB / Heatwave', target,       color: '#059669' };
+      return         { type: 'oil',         label: 'Oil Spill',      target,       color: '#ea580c' };
+    }
+
+    function advanceGlidersOneTurn() {
+      state.assets.forEach(a => {
+        if (a.type !== 'glider' || !a.loop || a.loop.length < 2) return;
+        const pts = [[a.lat, a.lng]];
+        for (let k = 0; k < 3; k++) {
+          a.stepIdx = (a.stepIdx + 1) % a.loop.length;
+          pts.push(a.loop[a.stepIdx]);
+        }
+        const [lat, lng] = a.loop[a.stepIdx];
+        a.lat = lat; a.lng = lng;
+        a.marker.setLatLng([lat, lng]);
+        a.activeSeg.setLatLngs(pts);
+        checkSubscriptions('glider', lat, lng, TOOLS.glider.rangeKm);
+      });
+    }
+
+    function runYear() {
+      if (!state.hub || state.year >= MAX_YEARS) return;
+      state.year += 1;
+
+      // Turn-based glider advancement
+      advanceGlidersOneTurn();
+
+      // Check newly arriving partner waves
+      const newWaves = state.partners.filter(p => p.appear === state.year);
+      if (newWaves.length > 0) {
+        logMsg(`📣 <b>New Request${newWaves.length > 1 ? 's' : ''}:</b> ${newWaves.map(p => `${p.name} (${p.wantText})`).join(', ')}`);
+      }
+
+      // Check expired partner deadlines
+      state.partners.forEach(p => {
+        if (p.appear <= state.year && !p.sub && !p.expired && state.year > p.deadline) {
+          p.expired = true;
+          logMsg(`❌ <b>${p.name}</b> walked away (window closed).`);
+        }
+      });
+
+      const ev = Math.random() < 0.7 ? state.forecast : rollEvent();
+      const subIncome = state.partners.filter(p => p.sub).reduce((s, p) => s + p.pay, 0);
+      const omCost = state.assets.reduce((s, a) => s + TOOLS[a.type].om, 0);
+
+      // Periodic 5-year calibration overhaul for offshore assets
+      let overhaul = 0;
+      if (state.year % 5 === 0) {
+        overhaul = state.assets
+          .filter(a => TOOLS[a.type].offshore)
+          .reduce((s, a) => s + Math.round(TOOLS[a.type].cost * 0.15), 0);
+        if (overhaul > 0) logMsg(`🔧 <b>Y${state.year} Overhaul:</b> Offshore calibration cost <b>-${fmtMoney(overhaul)}</b>.`);
+      }
+
+      let bonus = 0;
+      hazardLayer.clearLayers();
+      if (ev.type === 'calm') {
+        logMsg(`<b>Y${state.year} Routine:</b> Subs +${fmtMoney(subIncome)}, O&amp;M -${fmtMoney(omCost)}.`);
+      } else {
+        const covered = state.assets.some(a => haversineKm(a.lat, a.lng, ev.target.lat, ev.target.lng) <= TOOLS[a.type].rangeKm);
+        if (covered) {
+          state.eventsTracked += 1;
+          bonus = ev.type === 'oil' ? 950 : 380;
+          if (!ev.target.sub && !ev.target.expired) {
+            ev.target.sub = true;
+            logMsg(`🎉 <b>${ev.target.name}</b> signed on after your early warning!`);
+          }
+        }
+        const plume = L.circle([ev.target.lat, ev.target.lng], {
+          radius: 18000, color: ev.color, weight: 2, fillColor: ev.color, fillOpacity: 0.22
+        }).addTo(hazardLayer);
+        plume.bindTooltip(`${ev.label} @ ${ev.target.name}<br>${covered ? `Tracked! +${fmtMoney(bonus)} bonus` : 'No sensor coverage'}`, { permanent: true, direction: 'top' }).openTooltip();
+
+        logMsg(`<b>Y${state.year} ${ev.label}</b> (${ev.target.name}): ${covered ? `<b style="color:var(--green)">Tracked (+${fmtMoney(bonus)})</b>` : 'Missed.'}`);
+      }
+
+      state.budget += (subIncome + bonus - omCost - overhaul);
+      state.forecast = rollEvent();
+      renderPartners();
+      renderHud();
+
+      if (state.year >= MAX_YEARS) {
+        const subs = state.partners.filter(p => p.sub).length;
+        const missed = state.partners.filter(p => p.expired).length;
+        const badge = document.getElementById('endBadge');
+        const title = document.getElementById('endTitle');
+        if (subs >= 7 && state.budget >= 0) {
+          badge.className = 'verdict good'; badge.textContent = 'Regional Lifeline'; title.textContent = 'A Trusted Cross-Border Network';
+        } else if (subs >= 4 && state.budget >= -500) {
+          badge.className = 'verdict mid'; badge.textContent = 'Steady Network'; title.textContent = 'Solid Core, Notable Gaps';
+        } else {
+          badge.className = 'verdict bad'; badge.textContent = 'Underfunded Gaps'; title.textContent = 'Too Many Blind Spots';
+        }
+        document.getElementById('endSummary').innerHTML =
+          `Starting from <b>${state.hub.name}</b>, you signed <b>${subs} / ${state.partners.length}</b> Regional Partners ` +
+          `(${missed} walked away), tracked <b>${state.eventsTracked}</b> hazards, and ended with <b>${fmtMoney(state.budget)}</b> in reserves.`;
+        document.getElementById('endModal').classList.add('show');
+      }
+    }
+
+    function renderHud() {
+      const act = activePartners();
+      const subs = state.partners.filter(p => p.sub).length;
+      const subIncome = state.partners.filter(p => p.sub).reduce((s, p) => s + p.pay, 0);
+      const omCost = state.assets.reduce((s, a) => s + TOOLS[a.type].om, 0);
+      const net = subIncome - omCost;
+
+      document.getElementById('mYear').textContent = `${state.year} / ${MAX_YEARS}`;
+      document.getElementById('mBudget').textContent = fmtMoney(state.budget);
+      document.getElementById('mSubs').textContent = `${subs} / ${act.length}`;
+      document.getElementById('mNet').textContent = `${net >= 0 ? '+' : ''}${fmtMoney(net)}`;
+      document.getElementById('mForecast').textContent =
+        !state.hub ? 'Choose a starting hub...' :
+        state.year >= MAX_YEARS ? 'Career complete!' :
+        state.forecast.type === 'calm' ? 'Likely quiet / routine season' :
+        `${state.forecast.label} risk near ${state.forecast.target.name}`;
+
+      document.getElementById('maintAlert').classList.toggle('show', state.hub && (state.year + 1) % 5 === 0 && state.year < MAX_YEARS);
+
+      document.querySelectorAll('button.tool').forEach(btn => {
+        const meta = TOOLS[btn.dataset.tool];
+        btn.disabled = !state.hub || state.budget < meta.cost || state.year >= MAX_YEARS;
+      });
+      const runBtn = document.getElementById('btnRun');
+      runBtn.disabled = !state.hub || state.year >= MAX_YEARS;
+      runBtn.textContent = state.year >= MAX_YEARS ? 'Career Complete' : `Run Year ${state.year + 1} →`;
+    }
+
+    function resetGame() {
+      assetLayer.clearLayers();
+      hazardLayer.clearLayers();
+      previewLayer.clearLayers();
+      document.getElementById('log').innerHTML = '';
+      document.getElementById('endModal').classList.remove('show');
+
+      state = {
+        year: 0,
+        budget: 1500,
+        hub: null,
+        partners: BASE_PARTNERS.map(p => ({ ...p, sub: false, expired: false })),
+        assets: [],
+        eventsTracked: 0,
+        forecast: null
+      };
+      state.forecast = rollEvent();
+      selectTool(null);
+      renderPartners();
+      renderHud();
+      document.getElementById('startModal').classList.add('show');
+    }
+
+    document.querySelectorAll('#startModal .choices button').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.hub = START_HUBS[btn.dataset.hub];
+        document.getElementById('startModal').classList.remove('show');
+        renderPartners();
+        logMsg(`Founded at <b>${state.hub.name}</b> ($1.50M seed). Wave 1 requests are live—new waves arrive at Y4, Y8, and Y12.`);
+        renderHud();
+      });
+    });
+
+    document.getElementById('btnRun').addEventListener('click', runYear);
+    document.getElementById('btnReset').addEventListener('click', resetGame);
+    document.getElementById('btnPlayAgain').addEventListener('click', resetGame);
+    resetGame();
+  </script>
+</body>
+</html>

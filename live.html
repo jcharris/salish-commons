@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Salish Commons — Live Explorer Prototype</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <style>
+    html, body, #map { height: 100%; margin: 0; font-family: system-ui, -apple-system, sans-serif; }
+    .panel {
+      position: absolute; top: 14px; right: 14px; z-index: 1000;
+      width: 265px; background: rgba(15, 23, 42, 0.92); color: #f8fafc;
+      padding: 14px 16px; border-radius: 10px; backdrop-filter: blur(8px);
+      box-shadow: 0 8px 24px rgba(0,0,0,0.35); font-size: 13px;
+    }
+    .panel h2 { margin: 0 0 2px; font-size: 15px; }
+    .panel p.sub { margin: 0 0 10px; color: #94a3b8; font-size: 12px; }
+    .group-title { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: #94a3b8; margin: 10px 0 5px; }
+    label.row { display: flex; align-items: center; gap: 8px; margin: 5px 0; cursor: pointer; }
+    .slider-row { margin-top: 8px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .slider-row input { flex: 1; }
+    .nav { margin-top: 10px; padding-top: 8px; border-top: 1px solid #334155; display: flex; gap: 12px; font-size: 12px; }
+    .nav a { color: #38bdf8; text-decoration: none; }
+    .nav a:hover { text-decoration: underline; }
+    .note { margin-top: 8px; font-size: 11px; color: #94a3b8; line-height: 1.35; }
+    @media (max-width: 640px) {
+      .panel { top: auto; right: 10px; left: 10px; bottom: 10px; width: auto; padding: 12px 14px; font-size: 12px; }
+      .note { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div id="map"></div>
+
+  <div class="panel">
+    <h2>Salish Commons — Live</h2>
+    <p class="sub">Interactive map prototype</p>
+
+    <div class="group-title">Overlays</div>
+    <label class="row">
+      <input type="checkbox" id="radarToggle" checked />
+      <span>Weather Radar (NOAA/IEM)</span>
+    </label>
+    <div class="slider-row">
+      <span>Radar Opacity</span>
+      <input type="range" id="opacity" min="0.2" max="1" step="0.05" value="0.7" />
+    </div>
+    <label class="row">
+      <input type="checkbox" id="bordersToggle" />
+      <span>Model Regions (22-Zone GeoJSON)</span>
+    </label>
+
+    <div class="note">
+      Basemap: <code>tiles.salishsea.io</code> (2026.12.3). Not for navigation.
+    </div>
+
+    <div class="nav">
+      <a href="index.html">← Home</a>
+      <a href="starter.html">Starter</a>
+      <a href="game.html">Map Game</a>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    const map = L.map('map', {
+      center: [48.65, -123.25],
+      zoom: 8,
+      minZoom: 4,
+      maxBounds: [[15, -180], [70, -90]],
+      preferCanvas: true
+    });
+
+    map.createPane('radarPane').style.zIndex = 450;
+    map.createPane('bordersPane').style.zIndex = 500;
+
+    // Official salishsea.io image tiles (2026.12.3)
+    L.tileLayer('https://tiles.salishsea.io/images/316e3ac9b2c13c3f/{z}/{x}/{y}.webp', {
+      maxNativeZoom: 14,
+      keepBuffer: 4,
+      attribution: '<a href="https://protomaps.com">Protomaps</a> &copy; <a href="https://openstreetmap.org/copyright">OpenStreetMap</a>. Depths: NOAA NCEI, Natural Resources Canada, GEBCO. Boundary: NOAA. Not for navigation'
+    }).addTo(map);
+
+    // NOAA/NWS Weather Radar via Iowa State Mesonet
+    const radarLayer = L.tileLayer.wms('https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi', {
+      layers: 'nexrad-n0q-900913',
+      format: 'image/png',
+      transparent: true,
+      opacity: 0.7,
+      pane: 'radarPane',
+      attribution: 'NOAA/NWS via IEM'
+    }).addTo(map);
+
+    document.getElementById('radarToggle').addEventListener('change', (e) => {
+      if (e.target.checked) radarLayer.addTo(map);
+      else map.removeLayer(radarLayer);
+    });
+
+    document.getElementById('opacity').addEventListener('input', (e) => {
+      radarLayer.setOpacity(parseFloat(e.target.value));
+    });
+
+    // Optional 22-zone model regions (off by default)
+    let bordersLayer = null;
+    fetch('salish_regions.geojson')
+      .then(r => r.ok ? r.json() : null)
+      .then(data => {
+        if (!data) return;
+        bordersLayer = L.geoJSON(data, {
+          pane: 'bordersPane',
+          style: { color: '#334155', weight: 1.4, fillOpacity: 0.04 }
+        });
+        if (document.getElementById('bordersToggle').checked) bordersLayer.addTo(map);
+      })
+      .catch(() => console.log('salish_regions.geojson not found in root'));
+
+    document.getElementById('bordersToggle').addEventListener('change', (e) => {
+      if (!bordersLayer) return;
+      if (e.target.checked) bordersLayer.addTo(map);
+      else map.removeLayer(bordersLayer);
+    });
+  </script>
+</body>
+</html>
