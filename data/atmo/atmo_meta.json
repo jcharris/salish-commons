@@ -1,0 +1,1 @@
+{"variable": "surface_atmosphere", "n_hex": 34090, "n_modes": 24, "n_times": 8761, "t_start": "2025-12-01T00:00:00Z", "t_end": "2026-12-01T00:00:00Z", "var_captured": {"u_wind": 0.9503, "v_wind": 0.9534, "atmpres": 0.9997, "solar": 0.9815, "tair": 0.9902}}

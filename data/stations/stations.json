@@ -1,0 +1,152 @@
+[
+  {
+    "id": "9443090",
+    "name": "Neah Bay, WA",
+    "agency": "NOAA",
+    "lat": 48.3703,
+    "lng": -124.6017,
+    "datum": "MSL",
+    "obs_file": "data/stations/9443090_obs.f32",
+    "pred_file": "data/stations/9443090_pred.f32"
+  },
+  {
+    "id": "9444090",
+    "name": "Port Angeles, WA",
+    "agency": "NOAA",
+    "lat": 48.125,
+    "lng": -123.44,
+    "datum": "MSL",
+    "obs_file": "data/stations/9444090_obs.f32",
+    "pred_file": "data/stations/9444090_pred.f32"
+  },
+  {
+    "id": "9449880",
+    "name": "Friday Harbor, WA",
+    "agency": "NOAA",
+    "lat": 48.5453,
+    "lng": -123.0125,
+    "datum": "MSL",
+    "obs_file": "data/stations/9449880_obs.f32",
+    "pred_file": "data/stations/9449880_pred.f32"
+  },
+  {
+    "id": "9449424",
+    "name": "Cherry Point, WA",
+    "agency": "NOAA",
+    "lat": 48.8633,
+    "lng": -122.7583,
+    "datum": "MSL",
+    "obs_file": "data/stations/9449424_obs.f32",
+    "pred_file": "data/stations/9449424_pred.f32"
+  },
+  {
+    "id": "9444900",
+    "name": "Port Townsend, WA",
+    "agency": "NOAA",
+    "lat": 48.1129,
+    "lng": -122.7595,
+    "datum": "MSL",
+    "obs_file": "data/stations/9444900_obs.f32",
+    "pred_file": "data/stations/9444900_pred.f32"
+  },
+  {
+    "id": "9447130",
+    "name": "Seattle, WA",
+    "agency": "NOAA",
+    "lat": 47.6026,
+    "lng": -122.3393,
+    "datum": "MSL",
+    "obs_file": "data/stations/9447130_obs.f32",
+    "pred_file": "data/stations/9447130_pred.f32"
+  },
+  {
+    "id": "9446484",
+    "name": "Tacoma, WA",
+    "agency": "NOAA",
+    "lat": 47.2667,
+    "lng": -122.4133,
+    "datum": "MSL",
+    "obs_file": "data/stations/9446484_obs.f32",
+    "pred_file": "data/stations/9446484_pred.f32"
+  },
+  {
+    "id": "08074",
+    "name": "Campbell River",
+    "agency": "CHS",
+    "lat": 50.0419,
+    "lng": -125.2472,
+    "datum": "CD (mean-aligned)",
+    "obs_file": "data/stations/08074_obs.f32",
+    "pred_file": "data/stations/08074_pred.f32"
+  },
+  {
+    "id": "07917",
+    "name": "Nanaimo Harbour",
+    "agency": "CHS",
+    "lat": 49.1628,
+    "lng": -123.9231,
+    "datum": "CD (mean-aligned)",
+    "obs_file": "data/stations/07917_obs.f32",
+    "pred_file": "data/stations/07917_pred.f32"
+  },
+  {
+    "id": "07594",
+    "name": "Sand Heads",
+    "agency": "CHS",
+    "lat": 49.1044,
+    "lng": -123.3019,
+    "datum": "CD (mean-aligned)",
+    "obs_file": "data/stations/07594_obs.f32",
+    "pred_file": "data/stations/07594_pred.f32"
+  },
+  {
+    "id": "07795",
+    "name": "Point Atkinson",
+    "agency": "CHS",
+    "lat": 49.3375,
+    "lng": -123.2536,
+    "datum": "CD (mean-aligned)",
+    "obs_file": "data/stations/07795_obs.f32",
+    "pred_file": "data/stations/07795_pred.f32"
+  },
+  {
+    "id": "07735",
+    "name": "Vancouver",
+    "agency": "CHS",
+    "lat": 49.2892,
+    "lng": -123.1103,
+    "datum": "CD (mean-aligned)",
+    "obs_file": "data/stations/07735_obs.f32",
+    "pred_file": "data/stations/07735_pred.f32"
+  },
+  {
+    "id": "07277",
+    "name": "Patricia Bay",
+    "agency": "CHS",
+    "lat": 48.6536,
+    "lng": -123.4517,
+    "datum": "CD (mean-aligned)",
+    "obs_file": "data/stations/07277_obs.f32",
+    "pred_file": "data/stations/07277_pred.f32"
+  },
+  {
+    "id": "07120",
+    "name": "Victoria Harbour",
+    "agency": "CHS",
+    "lat": 48.4244,
+    "lng": -123.3711,
+    "datum": "CD (mean-aligned)",
+    "obs_file": "data/stations/07120_obs.f32",
+    "pred_file": "data/stations/07120_pred.f32"
+  },
+  {
+    "id": "08545",
+    "name": "Bamfield",
+    "agency": "CHS",
+    "lat": 48.8361,
+    "lng": -125.1356,
+    "datum": "CD (mean-aligned)",
+    "obs_file": "data/stations/08545_obs.f32",
+    "pred_file": "data/stations/08545_pred.f32"
+  }
+]

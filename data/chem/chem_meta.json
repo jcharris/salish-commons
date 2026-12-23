@@ -1,0 +1,1 @@
+{"variable": "surface_chemistry", "n_hex": 34090, "n_modes": 24, "n_times": 8761, "t_start": "2025-12-01T00:30:00Z", "t_end": "2026-12-01T00:30:00Z", "var_captured": {"dissolved_oxygen": 0.9185, "dissolved_inorganic_carbon": 0.896, "total_alkalinity": 0.8896}}
