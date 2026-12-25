@@ -8,120 +8,51 @@
     jumpHourSel.appendChild(opt);
   }
 
-  /* Map + panes + salishsea.io basemap */
-  const map = L.map('map', {
-    center: [48.65, -123.25], zoom: 8, minZoom: 4,
-    maxBounds: [[15, -180], [70, -90]], preferCanvas: true, zoomControl: false
-  });
-  L.control.zoom({ position: 'topright' }).addTo(map);
-  const bordersPane = map.createPane('bordersPane');
-  bordersPane.style.zIndex = 600;
-  bordersPane.style.pointerEvents = 'auto';
-  const stationsPane = map.createPane('stationsPane');
-  stationsPane.style.zIndex = 620;
-
-  L.tileLayer('https://tiles.salishsea.io/images/316e3ac9b2c13c3f/{z}/{x}/{y}.webp', {
-    maxNativeZoom: 14, keepBuffer: 4,
-    attribution: '<a href="https://protomaps.com">Protomaps</a> &copy; OSM. Not for navigation.'
-  }).addTo(map);
-
-  /* Optional 22-Zone GeoJSON */
-  let bordersLayer = null;
-  fetch('salish_regions.geojson').then((r) => (r.ok ? r.json() : null)).then((data) => {
-    if (!data) return;
-    bordersLayer = L.geoJSON(data, { pane: 'bordersPane', style: { color: '#334155', weight: 1.4, fillOpacity: 0.04 } });
-    if (document.getElementById('bordersToggle').checked) bordersLayer.addTo(map);
-  }).catch(() => {});
-  document.getElementById('bordersToggle').addEventListener('change', (e) => {
-    if (!bordersLayer) return;
-    e.target.checked ? bordersLayer.addTo(map) : map.removeLayer(bordersLayer);
-  });
-
-  /* Auto-detecting Marine Zones (hover stays free for ocean tooltip; click shows zone popup + Plot button) */
-  let justClickedZone = false;
-  const ZONE_LAYERS = [
-    { id: 'zone-wdfw',   file: 'data/zones/us_wdfw_fishing.geojson',      label: 'WDFW Marine Areas (US)',       color: '#38bdf8' },
-    { id: 'zone-danger', file: 'data/zones/us_danger_zones.geojson',      label: 'Naval / Danger Zones (US)',    color: '#ef4444' },
-    { id: 'zone-usmpa',  file: 'data/zones/us_mpas.geojson',              label: 'Marine Protected Areas (US)',  color: '#4ade80' },
-    { id: 'zone-pfma',   file: 'data/zones/ca_pfma_fishing.geojson',      label: 'DFO PFMA Areas (CA)',          color: '#f59e0b' },
-    { id: 'zone-campa',  file: 'data/zones/ca_mpas.geojson',              label: 'MPAs & Refuges (CA)',          color: '#10b981' },
-    { id: 'zone-tribal', file: 'data/zones/tribal_first_nations.geojson', label: 'Tribal / First Nations Areas', color: '#c084fc' }
-  ];
-
-  function getZoneMeta(p, fallbackLabel) {
-    // 1. DFO PFMA (CA)
-    if (p.SUBAREA || p.LABEL) {
-      return {
-        name: p.NAME || p.LABEL || `PFMA ${p.SUBAREA}`,
-        sub: p.SUBAREA ? `Subarea ${p.SUBAREA}` : '',
-        extra: p.LABEL && p.NAME ? p.LABEL : ''
-      };
-    }
-    // 2. US Danger Zones (MarineCadastre)
-    if (p.boundaryName) {
-      return {
-        name: p.boundaryName,
-        sub: p.agencyOfUse || p.state || '',
-        extra: p.boundaryType || ''
-      };
-    }
-    // 3. US MPAs (WDFW)
-    if (p.MPA_Name) {
-      return { name: p.MPA_Name, sub: 'Marine Protected Area (WDFW)', extra: '' };
-    }
-    // 4. US WDFW Marine Areas
-    if (p.MACN !== undefined && p.MACN !== null && p.MACN !== '') {
-      return { name: `WDFW Marine Area ${p.MACN}`, sub: 'Recreational Fishing Area', extra: '' };
-    }
-    // Generic fallback for future layers
-    return {
-      name: p.Name || p.NAME || p.Area_Name || p.AREA_NAME || p.label || fallbackLabel,
-      sub: p.Agency || p.AGENCY || p.TypeOfMPA || p.WAC || '',
-      extra: p.Type || p.TYPE || p.Category || ''
-    };
-  }
-
-  const zonesRenderer = L.svg({ pane: 'bordersPane' });
-  const zonesBox = document.getElementById('zones-toggles');
-  ZONE_LAYERS.forEach((z) => {
-    fetch(z.file).then((r) => (r.ok ? r.json() : null)).then((data) => {
-      if (!data) return;
-      const layer = L.geoJSON(data, {
-        pane: 'bordersPane',
-        renderer: zonesRenderer,
-        interactive: true,
-        style: { color: z.color, weight: 1.6, fillOpacity: 0.12 },
-        onEachFeature: (feature, lyr) => {
-          const meta = getZoneMeta(feature.properties || {}, z.label);
-          lyr.on('click', (e) => {
-            justClickedZone = true;
-            setTimeout(() => { justClickedZone = false; }, 120);
-            if (e.originalEvent) e.originalEvent.stopPropagation();
-            L.DomEvent.stopPropagation(e);
-            const { lat, lng } = e.latlng;
-            const html = [
-              `<strong>${meta.name}</strong>`,
-              meta.sub ? `<div style="color:#94a3b8;font-size:12px">${meta.sub}</div>` : '',
-              meta.extra ? `<div style="color:#cbd5e1;font-size:11px">${meta.extra}</div>` : '',
-              `<button type="button" class="popup-plot-btn">Plot time-series here</button>`
-            ].join('');
-            L.popup().setLatLng(e.latlng).setContent(html).openOn(map);
-            setTimeout(() => {
-              const btn = document.querySelector('.popup-plot-btn');
-              if (btn) btn.onclick = () => { map.closePopup(); selectLocation(lat, lng, null); };
-            }, 0);
-          });
+  /* MapLibre GL map + salishsea.io raster basemap (locked North-up 2D) */
+  const map = new maplibregl.Map({
+    container: 'map',
+    style: {
+      version: 8,
+      sources: {
+        basemap: {
+          type: 'raster',
+          tiles: ['https://tiles.salishsea.io/images/316e3ac9b2c13c3f/{z}/{x}/{y}.webp'],
+          tileSize: 256,
+          maxzoom: 14,
+          attribution: '<a href="https://protomaps.com">Protomaps</a> &copy; OSM. Not for navigation.'
         }
-      });
-      const label = document.createElement('label');
-      label.className = 'row';
-      label.innerHTML = `<input type="checkbox" id="${z.id}" /><span>${z.label}</span>`;
-      zonesBox.appendChild(label);
-      label.querySelector('input').addEventListener('change', (e) => {
-        e.target.checked ? layer.addTo(map) : map.removeLayer(layer);
-      });
-    }).catch(() => {});
+      },
+      layers: [
+        { id: 'bg', type: 'background', paint: { 'background-color': '#0b1120' } },
+        { id: 'basemap', type: 'raster', source: 'basemap' }
+      ]
+    },
+    center: [-123.25, 48.65],
+    zoom: 8,
+    minZoom: 4,
+    maxBounds: [[-180, 15], [-90, 70]],
+    dragRotate: false,
+    pitchWithRotate: false,
+    touchPitch: false
   });
+  map.touchZoomRotate.disableRotation();
+  map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
+
+  /* App State */
+  let activeVar = 'twl';
+  let currentHour = 0;
+  let playRaf = null, lastTick = 0;
+  const MS_PER_HOUR = 80;
+  let selectedHexIdx = -1, selectedStation = null;
+  let selectedMarker = null;
+  let stationFeatures = [];
+  let activePopup = null;
+  let justClickedZone = false;
+
+  const oceanLayer = window.createH3Overlay(map, () => ({
+    activeVar, currentHour,
+    showArrows: document.getElementById('arrowsToggle').checked
+  }));
 
   /* Drawer toggle */
   const drawer = document.getElementById('controls-drawer');
@@ -131,35 +62,6 @@
   document.getElementById('close-controls-btn').addEventListener('click', () => toggleDrawer(false));
   backdrop.addEventListener('click', () => toggleDrawer(false));
 
-  /* App State */
-  let activeVar = 'twl';
-  let currentHour = 0;
-  let raster = null;
-  let playRaf = null, lastTick = 0;
-  const MS_PER_HOUR = 80;
-  let selectedHexIdx = -1, selectedStation = null, selectedMarker = null;
-  const stationsGroup = L.layerGroup().addTo(map);
-  const stationsRenderer = L.svg({ pane: 'stationsPane' });
-
-  const oceanLayer = new RasterOverlay(() => ({
-    activeVar, currentHour, raster,
-    showArrows: document.getElementById('arrowsToggle').checked
-  })).addTo(map);
-
-  function updateStationStyles() {
-    const isSSH = (activeVar === 'twl' || activeVar === 'tide' || activeVar === 'surge');
-    stationsGroup.eachLayer((layer) => {
-      if (isSSH) {
-        layer.setStyle({ fillColor: '#4ade80', fillOpacity: 0.95, color: '#0f172a', opacity: 1 });
-      } else {
-        layer.setStyle({ fillColor: '#64748b', fillOpacity: 0.4, color: '#334155', opacity: 0.6 });
-      }
-    });
-  }
-
-  document.getElementById('stationsToggle').addEventListener('change', (e) => {
-    e.target.checked ? stationsGroup.addTo(map) : map.removeLayer(stationsGroup);
-  });
   document.getElementById('arrowsToggle').addEventListener('change', () => oceanLayer.redraw());
   document.getElementById('ssh-opacity').addEventListener('input', (e) => oceanLayer.setOpacity(e.target.value));
 
@@ -197,6 +99,19 @@
     document.getElementById('leg-max').textContent = c.max;
   }
 
+  function updateStationStyles() {
+    if (!map.getLayer('stations-circle')) return;
+    const isSSH = (activeVar === 'twl' || activeVar === 'tide' || activeVar === 'surge');
+    map.setPaintProperty('stations-circle', 'circle-color', isSSH ? '#4ade80' : '#64748b');
+    map.setPaintProperty('stations-circle', 'circle-opacity', isSSH ? 0.95 : 0.4);
+    map.setPaintProperty('stations-circle', 'circle-stroke-color', isSSH ? '#0f172a' : '#334155');
+  }
+
+  document.getElementById('stationsToggle').addEventListener('change', (e) => {
+    if (!map.getLayer('stations-circle')) return;
+    map.setLayoutProperty('stations-circle', 'visibility', e.target.checked ? 'visible' : 'none');
+  });
+
   function findNearestHex(lat, lng) {
     const ssh = SalishData.ssh;
     if (!ssh) return -1;
@@ -216,7 +131,7 @@
   const tooltip = document.getElementById('hex-tooltip');
   map.on('mousemove', (e) => {
     if (!SalishData.ssh || activeVar === 'off') { tooltip.style.display = 'none'; return; }
-    const idx = findNearestHex(e.latlng.lat, e.latlng.lng);
+    const idx = findNearestHex(e.lngLat.lat, e.lngLat.lng);
     if (idx === -1) { tooltip.style.display = 'none'; return; }
     if (activeVar === 'twl' || activeVar === 'tide' || activeVar === 'surge') {
       const v = SalishData.computeSSH(idx, currentHour);
@@ -237,11 +152,11 @@
         ? `<strong>${cfg.title}: ${v.toFixed(2)} ${cfg.unit}</strong>`
         : `Loading ${cfg.title}…`;
     }
-    tooltip.style.left = (e.containerPoint.x + 14) + 'px';
-    tooltip.style.top = (e.containerPoint.y + 14) + 'px';
+    tooltip.style.left = (e.point.x + 14) + 'px';
+    tooltip.style.top = (e.point.y + 14) + 'px';
     tooltip.style.display = 'block';
   });
-  map.on('mouseout', () => { tooltip.style.display = 'none'; });
+  map.getCanvas().addEventListener('mouseleave', () => { tooltip.style.display = 'none'; });
 
   /* Location selection & time-series chart */
   function selectLocation(lat, lng, stationObj = null) {
@@ -251,11 +166,14 @@
     selectedHexIdx = idx; selectedStation = stationObj;
     const mLat = stationObj ? stationObj.lat : SalishData.ssh.dispCenterLat[idx];
     const mLng = stationObj ? stationObj.lng : SalishData.ssh.dispCenterLng[idx];
+
     if (!selectedMarker) {
-      selectedMarker = L.circleMarker([mLat, mLng], {
-        radius: 7, color: '#0f172a', weight: 2.5, fillColor: '#38bdf8', fillOpacity: 1
-      }).addTo(map);
-    } else selectedMarker.setLatLng([mLat, mLng]);
+      const el = document.createElement('div');
+      el.style.cssText = 'width:14px;height:14px;border-radius:50%;background:#38bdf8;border:2.5px solid #0f172a;box-shadow:0 0 8px rgba(56,189,248,0.8);';
+      selectedMarker = new maplibregl.Marker({ element: el }).setLngLat([mLng, mLat]).addTo(map);
+    } else {
+      selectedMarker.setLngLat([mLng, mLat]);
+    }
 
     if (stationObj && !stationObj.obsArr) {
       fetch(stationObj.obs_file).then((r) => (r.ok ? r.arrayBuffer() : null)).then((buf) => {
@@ -271,13 +189,14 @@
   function closePlot() {
     selectedHexIdx = -1; selectedStation = null;
     document.getElementById('ts-card').classList.remove('open');
-    if (selectedMarker) { map.removeLayer(selectedMarker); selectedMarker = null; }
+    if (selectedMarker) { selectedMarker.remove(); selectedMarker = null; }
   }
 
   map.on('click', (e) => {
     if (justClickedZone) return;
-    selectLocation(e.latlng.lat, e.latlng.lng, null);
+    selectLocation(e.lngLat.lat, e.lngLat.lng, null);
   });
+
   document.getElementById('ts-close').addEventListener('click', closePlot);
   document.querySelectorAll('.ts-win-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -358,50 +277,151 @@
     });
   });
 
-  /* Load tide stations + data (SVG renderer so empty space passes clicks to zones underneath) */
-  async function loadStations() {
-    try {
-      const res = await fetch('data/stations/stations.json');
-      if (!res.ok) return;
-      SalishData.stations = await res.json();
-      stationsGroup.clearLayers();
-      for (const s of SalishData.stations) {
-        const m = L.circleMarker([s.lat, s.lng], {
-          radius: 5.5, color: '#0f172a', weight: 1.8, fillColor: '#4ade80', fillOpacity: 0.95,
-          pane: 'stationsPane',
-          renderer: stationsRenderer
-        }).bindTooltip(`${s.name} (${s.agency}${s.id})`, { direction: 'top', offset: [0, -6] });
-        m.on('click', (ev) => { L.DomEvent.stopPropagation(ev); selectLocation(s.lat, s.lng, s); });
-        m.addTo(stationsGroup);
-      }
-      updateStationStyles();
-    } catch (e) {}
+  /* Marine Zones helper */
+  const ZONE_LAYERS = [
+    { id: 'zone-wdfw',   file: 'data/zones/us_wdfw_fishing.geojson',      label: 'WDFW Marine Areas (US)',       color: '#38bdf8' },
+    { id: 'zone-danger', file: 'data/zones/us_danger_zones.geojson',      label: 'Naval / Danger Zones (US)',    color: '#ef4444' },
+    { id: 'zone-usmpa',  file: 'data/zones/us_mpas.geojson',              label: 'Marine Protected Areas (US)',  color: '#4ade80' },
+    { id: 'zone-pfma',   file: 'data/zones/ca_pfma_fishing.geojson',      label: 'DFO PFMA Areas (CA)',          color: '#f59e0b' },
+    { id: 'zone-campa',  file: 'data/zones/ca_mpas.geojson',              label: 'MPAs & Refuges (CA)',          color: '#10b981' },
+    { id: 'zone-tribal', file: 'data/zones/tribal_first_nations.geojson', label: 'Tribal / First Nations Areas', color: '#c084fc' }
+  ];
+
+  function getZoneMeta(p, fallbackLabel) {
+    if (p.SUBAREA || p.LABEL) {
+      return { name: p.NAME || p.LABEL || `PFMA ${p.SUBAREA}`, sub: p.SUBAREA ? `Subarea ${p.SUBAREA}` : '', extra: p.LABEL && p.NAME ? p.LABEL : '' };
+    }
+    if (p.boundaryName) {
+      return { name: p.boundaryName, sub: p.agencyOfUse || p.state || '', extra: p.boundaryType || '' };
+    }
+    if (p.MPA_Name) return { name: p.MPA_Name, sub: 'Marine Protected Area (WDFW)', extra: '' };
+    if (p.MACN !== undefined && p.MACN !== null && p.MACN !== '') {
+      return { name: `WDFW Marine Area ${p.MACN}`, sub: 'Recreational Fishing Area', extra: '' };
+    }
+    return {
+      name: p.Name || p.NAME || p.Area_Name || p.AREA_NAME || p.label || fallbackLabel,
+      sub: p.Agency || p.AGENCY || p.TypeOfMPA || p.WAC || '',
+      extra: p.Type || p.TYPE || p.Category || ''
+    };
   }
 
-  SalishData.loadSSH().then((ssh) => {
-    raster = buildRasterIndex(ssh.dispCenterLat, ssh.dispCenterLng, ssh.nDisp);
-    slider.max = String(ssh.meta.n_times - 1);
-    jumpDate.min = ssh.meta.t_start.slice(0, 10);
-    jumpDate.max = ssh.meta.t_end.slice(0, 10);
-    setHour(0);
-    document.getElementById('layer-status').textContent =
-      `Active: Total Water Level (${ssh.meta.n_modes} modes, ${ssh.meta.periods_h.length} const.)`;
-    updateLegend();
-    loadStations();
+  /* Load everything once MapLibre style is ready */
+  map.on('load', async () => {
+    // 1. Optional 22-Zone GeoJSON
+    fetch('salish_regions.geojson').then((r) => (r.ok ? r.json() : null)).then((data) => {
+      if (!data) return;
+      map.addSource('regions', { type: 'geojson', data });
+      const vis = document.getElementById('bordersToggle').checked ? 'visible' : 'none';
+      map.addLayer({ id: 'regions-fill', type: 'fill', source: 'regions', layout: { visibility: vis }, paint: { 'fill-color': '#334155', 'fill-opacity': 0.04 } });
+      map.addLayer({ id: 'regions-line', type: 'line', source: 'regions', layout: { visibility: vis }, paint: { 'line-color': '#334155', 'line-width': 1.4 } });
+    }).catch(() => {});
 
-    SalishData.loadGroup('data/uv', 'uv_meta.json', ['u', 'v'])
-      .then((g) => { SalishData.uv = g; if (activeVar === 'uv') oceanLayer.redraw(); });
-    SalishData.loadGroup('data/ts', 'ts_meta.json', ['temp', 'sal'])
-      .then((g) => { SalishData.ts = g; if (activeVar === 'temp' || activeVar === 'sal') oceanLayer.redraw(); });
-    SalishData.loadGroup('data/bio', 'bio_meta.json', ['diatoms', 'flagellates', 'nitrate'])
-      .then((g) => { SalishData.bio = g; if (['diatoms', 'flagellates', 'nitrate'].includes(activeVar)) oceanLayer.redraw(); });
-    SalishData.loadGroup('data/chem', 'chem_meta.json', ['dissolved_oxygen', 'dissolved_inorganic_carbon', 'total_alkalinity'])
-      .then((g) => { SalishData.chem = g; if (['dissolved_oxygen', 'dissolved_inorganic_carbon', 'total_alkalinity'].includes(activeVar)) oceanLayer.redraw(); });
-    SalishData.loadGroup('data/atmo', 'atmo_meta.json', ['u_wind', 'v_wind', 'atmpres', 'solar', 'tair'])
-      .then((g) => { SalishData.atmo = g; if (['wind', 'atmpres', 'solar', 'tair'].includes(activeVar)) oceanLayer.redraw(); });
-  }).catch((err) => {
-    console.error(err);
-    document.getElementById('layer-status').textContent = `Error loading ${err.message} — check console`;
-    readout.textContent = 'Load failed';
+    document.getElementById('bordersToggle').addEventListener('change', (e) => {
+      const vis = e.target.checked ? 'visible' : 'none';
+      if (map.getLayer('regions-fill')) map.setLayoutProperty('regions-fill', 'visibility', vis);
+      if (map.getLayer('regions-line')) map.setLayoutProperty('regions-line', 'visibility', vis);
+    });
+
+    // 2. Marine Zones
+    const zonesBox = document.getElementById('zones-toggles');
+    ZONE_LAYERS.forEach((z) => {
+      fetch(z.file).then((r) => (r.ok ? r.json() : null)).then((data) => {
+        if (!data) return;
+        map.addSource(z.id, { type: 'geojson', data });
+        map.addLayer({ id: `${z.id}-fill`, type: 'fill', source: z.id, layout: { visibility: 'none' }, paint: { 'fill-color': z.color, 'fill-opacity': 0.12 } });
+        map.addLayer({ id: `${z.id}-line`, type: 'line', source: z.id, layout: { visibility: 'none' }, paint: { 'line-color': z.color, 'line-width': 1.6 } });
+
+        map.on('click', `${z.id}-fill`, (e) => {
+          if (!e.features.length) return;
+          justClickedZone = true;
+          setTimeout(() => { justClickedZone = false; }, 120);
+          const meta = getZoneMeta(e.features[0].properties || {}, z.label);
+          const { lat, lng } = e.lngLat;
+          const html = [
+            `<strong>${meta.name}</strong>`,
+            meta.sub ? `<div style="color:#94a3b8;font-size:12px">${meta.sub}</div>` : '',
+            meta.extra ? `<div style="color:#cbd5e1;font-size:11px">${meta.extra}</div>` : '',
+            `<button type="button" class="popup-plot-btn">Plot time-series here</button>`
+          ].join('');
+          if (activePopup) activePopup.remove();
+          activePopup = new maplibregl.Popup().setLngLat([lng, lat]).setHTML(html).addTo(map);
+          setTimeout(() => {
+            const btn = document.querySelector('.popup-plot-btn');
+            if (btn) btn.onclick = () => { activePopup.remove(); selectLocation(lat, lng, null); };
+          }, 0);
+        });
+
+        const label = document.createElement('label');
+        label.className = 'row';
+        label.innerHTML = `<input type="checkbox" id="${z.id}" /><span>${z.label}</span>`;
+        zonesBox.appendChild(label);
+        label.querySelector('input').addEventListener('change', (e) => {
+          const vis = e.target.checked ? 'visible' : 'none';
+          map.setLayoutProperty(`${z.id}-fill`, 'visibility', vis);
+          map.setLayoutProperty(`${z.id}-line`, 'visibility', vis);
+        });
+      }).catch(() => {});
+    });
+
+    // 3. Tide Stations
+    fetch('data/stations/stations.json').then((r) => (r.ok ? r.json() : null)).then((stations) => {
+      if (!stations) return;
+      SalishData.stations = stations;
+      stationFeatures = stations.map((s, idx) => ({
+        type: 'Feature',
+        properties: { idx, name: s.name, agency: s.agency, id: s.id },
+        geometry: { type: 'Point', coordinates: [s.lng, s.lat] }
+      }));
+      map.addSource('stations', { type: 'geojson', data: { type: 'FeatureCollection', features: stationFeatures } });
+      map.addLayer({
+        id: 'stations-circle',
+        type: 'circle',
+        source: 'stations',
+        paint: { 'circle-radius': 5.5, 'circle-color': '#4ade80', 'circle-opacity': 0.95, 'circle-stroke-width': 1.8, 'circle-stroke-color': '#0f172a' }
+      });
+      map.on('click', 'stations-circle', (e) => {
+        if (!e.features.length) return;
+        justClickedZone = true;
+        setTimeout(() => { justClickedZone = false; }, 120);
+        const s = SalishData.stations[e.features[0].properties.idx];
+        selectLocation(s.lat, s.lng, s);
+      });
+      updateStationStyles();
+    }).catch(() => {});
+
+    // 4. Load SSH + build sharp watertight H3 overlay from salish_board.json
+    try {
+      const ssh = await SalishData.loadSSH();
+      slider.max = String(ssh.meta.n_times - 1);
+      jumpDate.min = ssh.meta.t_start.slice(0, 10);
+      jumpDate.max = ssh.meta.t_end.slice(0, 10);
+
+      document.getElementById('layer-status').textContent = 'Building sharp H3 grid…';
+      await oceanLayer.init(ssh, 7); // 7 = fast multi-res, 8 = uniform Res 8
+
+      setHour(0);
+      document.getElementById('layer-status').textContent =
+        `Active: Total Water Level (${oceanLayer.getCellCount().toLocaleString()} H3 cells)`;
+      updateLegend();
+
+      // Fade out optional splash screen
+      const splash = document.getElementById('loading-overlay');
+      if (splash) { splash.style.opacity = '0'; setTimeout(() => splash.remove(), 350); }
+
+      SalishData.loadGroup('data/uv', 'uv_meta.json', ['u', 'v'])
+        .then((g) => { SalishData.uv = g; if (activeVar === 'uv') oceanLayer.redraw(); });
+      SalishData.loadGroup('data/ts', 'ts_meta.json', ['temp', 'sal'])
+        .then((g) => { SalishData.ts = g; if (activeVar === 'temp' || activeVar === 'sal') oceanLayer.redraw(); });
+      SalishData.loadGroup('data/bio', 'bio_meta.json', ['diatoms', 'flagellates', 'nitrate'])
+        .then((g) => { SalishData.bio = g; if (['diatoms', 'flagellates', 'nitrate'].includes(activeVar)) oceanLayer.redraw(); });
+      SalishData.loadGroup('data/chem', 'chem_meta.json', ['dissolved_oxygen', 'dissolved_inorganic_carbon', 'total_alkalinity'])
+        .then((g) => { SalishData.chem = g; if (['dissolved_oxygen', 'dissolved_inorganic_carbon', 'total_alkalinity'].includes(activeVar)) oceanLayer.redraw(); });
+      SalishData.loadGroup('data/atmo', 'atmo_meta.json', ['u_wind', 'v_wind', 'atmpres', 'solar', 'tair'])
+        .then((g) => { SalishData.atmo = g; if (['wind', 'atmpres', 'solar', 'tair'].includes(activeVar)) oceanLayer.redraw(); });
+    } catch (err) {
+      console.error(err);
+      document.getElementById('layer-status').textContent = `Error: ${err.message}`;
+      readout.textContent = 'Load failed';
+    }
   });
 })();
