@@ -14,25 +14,18 @@
     maxBounds: [[15, -180], [70, -90]], preferCanvas: true, zoomControl: false
   });
   L.control.zoom({ position: 'topright' }).addTo(map);
-  map.createPane('radarPane').style.zIndex = 450;
-  map.createPane('bordersPane').style.zIndex = 500;
-  map.createPane('stationsPane').style.zIndex = 620;
+  const bordersPane = map.createPane('bordersPane');
+  bordersPane.style.zIndex = 600;
+  bordersPane.style.pointerEvents = 'auto';
+  const stationsPane = map.createPane('stationsPane');
+  stationsPane.style.zIndex = 620;
 
   L.tileLayer('https://tiles.salishsea.io/images/316e3ac9b2c13c3f/{z}/{x}/{y}.webp', {
     maxNativeZoom: 14, keepBuffer: 4,
     attribution: '<a href="https://protomaps.com">Protomaps</a> &copy; OSM. Not for navigation.'
   }).addTo(map);
 
-  /* Optional Radar & 22-Zone GeoJSON */
-  const radarLayer = L.tileLayer.wms('https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi', {
-    layers: 'nexrad-n0q-900913', format: 'image/png', transparent: true, opacity: 0.65,
-    pane: 'radarPane', attribution: 'NOAA/NWS via IEM'
-  });
-  document.getElementById('radarToggle').addEventListener('change', (e) => {
-    e.target.checked ? radarLayer.addTo(map) : map.removeLayer(radarLayer);
-  });
-  document.getElementById('opacity').addEventListener('input', (e) => radarLayer.setOpacity(parseFloat(e.target.value)));
-
+  /* Optional 22-Zone GeoJSON */
   let bordersLayer = null;
   fetch('salish_regions.geojson').then((r) => (r.ok ? r.json() : null)).then((data) => {
     if (!data) return;
@@ -42,6 +35,92 @@
   document.getElementById('bordersToggle').addEventListener('change', (e) => {
     if (!bordersLayer) return;
     e.target.checked ? bordersLayer.addTo(map) : map.removeLayer(bordersLayer);
+  });
+
+  /* Auto-detecting Marine Zones (hover stays free for ocean tooltip; click shows zone popup + Plot button) */
+  let justClickedZone = false;
+  const ZONE_LAYERS = [
+    { id: 'zone-wdfw',   file: 'data/zones/us_wdfw_fishing.geojson',      label: 'WDFW Marine Areas (US)',       color: '#38bdf8' },
+    { id: 'zone-danger', file: 'data/zones/us_danger_zones.geojson',      label: 'Naval / Danger Zones (US)',    color: '#ef4444' },
+    { id: 'zone-usmpa',  file: 'data/zones/us_mpas.geojson',              label: 'Marine Protected Areas (US)',  color: '#4ade80' },
+    { id: 'zone-pfma',   file: 'data/zones/ca_pfma_fishing.geojson',      label: 'DFO PFMA Areas (CA)',          color: '#f59e0b' },
+    { id: 'zone-campa',  file: 'data/zones/ca_mpas.geojson',              label: 'MPAs & Refuges (CA)',          color: '#10b981' },
+    { id: 'zone-tribal', file: 'data/zones/tribal_first_nations.geojson', label: 'Tribal / First Nations Areas', color: '#c084fc' }
+  ];
+
+  function getZoneMeta(p, fallbackLabel) {
+    // 1. DFO PFMA (CA)
+    if (p.SUBAREA || p.LABEL) {
+      return {
+        name: p.NAME || p.LABEL || `PFMA ${p.SUBAREA}`,
+        sub: p.SUBAREA ? `Subarea ${p.SUBAREA}` : '',
+        extra: p.LABEL && p.NAME ? p.LABEL : ''
+      };
+    }
+    // 2. US Danger Zones (MarineCadastre)
+    if (p.boundaryName) {
+      return {
+        name: p.boundaryName,
+        sub: p.agencyOfUse || p.state || '',
+        extra: p.boundaryType || ''
+      };
+    }
+    // 3. US MPAs (WDFW)
+    if (p.MPA_Name) {
+      return { name: p.MPA_Name, sub: 'Marine Protected Area (WDFW)', extra: '' };
+    }
+    // 4. US WDFW Marine Areas
+    if (p.MACN !== undefined && p.MACN !== null && p.MACN !== '') {
+      return { name: `WDFW Marine Area ${p.MACN}`, sub: 'Recreational Fishing Area', extra: '' };
+    }
+    // Generic fallback for future layers
+    return {
+      name: p.Name || p.NAME || p.Area_Name || p.AREA_NAME || p.label || fallbackLabel,
+      sub: p.Agency || p.AGENCY || p.TypeOfMPA || p.WAC || '',
+      extra: p.Type || p.TYPE || p.Category || ''
+    };
+  }
+
+  const zonesRenderer = L.svg({ pane: 'bordersPane' });
+  const zonesBox = document.getElementById('zones-toggles');
+  ZONE_LAYERS.forEach((z) => {
+    fetch(z.file).then((r) => (r.ok ? r.json() : null)).then((data) => {
+      if (!data) return;
+      const layer = L.geoJSON(data, {
+        pane: 'bordersPane',
+        renderer: zonesRenderer,
+        interactive: true,
+        style: { color: z.color, weight: 1.6, fillOpacity: 0.12 },
+        onEachFeature: (feature, lyr) => {
+          const meta = getZoneMeta(feature.properties || {}, z.label);
+          lyr.on('click', (e) => {
+            justClickedZone = true;
+            setTimeout(() => { justClickedZone = false; }, 120);
+            if (e.originalEvent) e.originalEvent.stopPropagation();
+            L.DomEvent.stopPropagation(e);
+            const { lat, lng } = e.latlng;
+            const html = [
+              `<strong>${meta.name}</strong>`,
+              meta.sub ? `<div style="color:#94a3b8;font-size:12px">${meta.sub}</div>` : '',
+              meta.extra ? `<div style="color:#cbd5e1;font-size:11px">${meta.extra}</div>` : '',
+              `<button type="button" class="popup-plot-btn">Plot time-series here</button>`
+            ].join('');
+            L.popup().setLatLng(e.latlng).setContent(html).openOn(map);
+            setTimeout(() => {
+              const btn = document.querySelector('.popup-plot-btn');
+              if (btn) btn.onclick = () => { map.closePopup(); selectLocation(lat, lng, null); };
+            }, 0);
+          });
+        }
+      });
+      const label = document.createElement('label');
+      label.className = 'row';
+      label.innerHTML = `<input type="checkbox" id="${z.id}" /><span>${z.label}</span>`;
+      zonesBox.appendChild(label);
+      label.querySelector('input').addEventListener('change', (e) => {
+        e.target.checked ? layer.addTo(map) : map.removeLayer(layer);
+      });
+    }).catch(() => {});
   });
 
   /* Drawer toggle */
@@ -60,6 +139,7 @@
   const MS_PER_HOUR = 80;
   let selectedHexIdx = -1, selectedStation = null, selectedMarker = null;
   const stationsGroup = L.layerGroup().addTo(map);
+  const stationsRenderer = L.svg({ pane: 'stationsPane' });
 
   const oceanLayer = new RasterOverlay(() => ({
     activeVar, currentHour, raster,
@@ -194,7 +274,10 @@
     if (selectedMarker) { map.removeLayer(selectedMarker); selectedMarker = null; }
   }
 
-  map.on('click', (e) => selectLocation(e.latlng.lat, e.latlng.lng, null));
+  map.on('click', (e) => {
+    if (justClickedZone) return;
+    selectLocation(e.latlng.lat, e.latlng.lng, null);
+  });
   document.getElementById('ts-close').addEventListener('click', closePlot);
   document.querySelectorAll('.ts-win-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -224,8 +307,9 @@
     if (!SalishData.ssh) return;
     currentHour = Math.max(0, Math.min(SalishData.ssh.meta.n_times - 1, h));
     slider.value = String(currentHour);
+    const ms = new Date(SalishData.ssh.meta.t_start).getTime() + currentHour * 3600 * 1000;
     readout.textContent = formatTimestamp(SalishData.ssh.meta.t_start, currentHour);
-    const d = new Date(new Date(SalishData.ssh.meta.t_start).getTime() + currentHour * 3600 * 1000);
+    const d = new Date(ms);
     jumpDate.value = d.toISOString().slice(0, 10);
     jumpHourSel.value = String(d.getUTCHours());
     oceanLayer.redraw();
@@ -274,7 +358,7 @@
     });
   });
 
-  /* Load tide stations + data */
+  /* Load tide stations + data (SVG renderer so empty space passes clicks to zones underneath) */
   async function loadStations() {
     try {
       const res = await fetch('data/stations/stations.json');
@@ -283,7 +367,9 @@
       stationsGroup.clearLayers();
       for (const s of SalishData.stations) {
         const m = L.circleMarker([s.lat, s.lng], {
-          radius: 5.5, color: '#0f172a', weight: 1.8, fillColor: '#4ade80', fillOpacity: 0.95, pane: 'stationsPane'
+          radius: 5.5, color: '#0f172a', weight: 1.8, fillColor: '#4ade80', fillOpacity: 0.95,
+          pane: 'stationsPane',
+          renderer: stationsRenderer
         }).bindTooltip(`${s.name} (${s.agency}${s.id})`, { direction: 'top', offset: [0, -6] });
         m.on('click', (ev) => { L.DomEvent.stopPropagation(ev); selectLocation(s.lat, s.lng, s); });
         m.addTo(stationsGroup);
