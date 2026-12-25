@@ -47,8 +47,10 @@
     .metrics { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
     .m-box { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 7px 10px; }
     .m-box .lbl { font-size: 10px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); font-weight: 700; }
-    .m-box .val { font-size: 16.5px; font-weight: 800; color: #0c4a6e; }
+    .m-box .val { font-size: 16px; font-weight: 800; color: #0c4a6e; }
     .m-box.budget .val { color: var(--green); }
+    .m-box.basin { grid-column: span 2; display: flex; justify-content: space-between; align-items: center; padding: 6px 10px; }
+    .m-box.basin .val { font-size: 15px; color: var(--accent-dark); }
 
     .forecast {
       background: #eff6ff; border: 1px solid #93c5fd; border-left: 4px solid var(--accent);
@@ -146,9 +148,14 @@
     }
     .partner-dot.hub { background: #0284c7; width: 15px; height: 15px; box-shadow: 0 0 10px rgba(2,132,199,0.9); }
     .glider-dot {
-      width: 11px; height: 11px; border-radius: 50%;
+      width: 12px; height: 12px; border-radius: 50%;
       background: #0ea5e9; border: 2px solid #fff;
       box-shadow: 0 0 9px rgba(14,165,233,0.95);
+    }
+    .wp-dot {
+      width: 9px; height: 9px; border-radius: 50%;
+      background: #fff; border: 2px solid #0284c7;
+      box-shadow: 0 0 6px rgba(2,132,199,0.6);
     }
   </style>
 </head>
@@ -175,6 +182,10 @@
       <div class="m-box budget"><div class="lbl">Budget</div><div class="val" id="mBudget">$1.50M</div></div>
       <div class="m-box"><div class="lbl">Subscribers</div><div class="val" id="mSubs">0 / 3</div></div>
       <div class="m-box"><div class="lbl">Annual Net</div><div class="val" id="mNet">+$0K</div></div>
+      <div class="m-box basin">
+        <span class="lbl">Basin Covered</span>
+        <span class="val" id="mBasin">0%</span>
+      </div>
     </div>
 
     <div class="forecast">
@@ -205,7 +216,7 @@
       </button>
       <button class="tool" data-tool="glider">
         <span class="top"><span>🚤 Bio-Sensor Glider</span><span class="cost">$450K</span></span>
-        <span class="desc">Water only · Steps on Run Year (18 km) · $120K/yr</span>
+        <span class="desc">2-click route · Rides currents to target · $120K/yr</span>
       </button>
       <button class="tool" data-tool="node">
         <span class="top"><span>⚓ Cabled Subsea Node</span><span class="cost">$3.00M</span></span>
@@ -222,18 +233,18 @@
   <div class="modal-backdrop show" id="startModal">
     <div class="modal">
       <h3>Found Your Observing Institute</h3>
-      <p>Start with a <b>$1.50M seed grant</b>. Only 3 partners request coverage in Year 0—new partners come online in waves at <b>Years 4, 8, and 12</b> with 4-year deadlines and signing bonuses.</p>
+      <p>Start with a <b>$1.50M seed grant</b>. Only 3 real Salish Sea management areas request coverage in Year 0—new partners arrive at <b>Years 4, 8, and 12</b> with 4-year deadlines and signing bonuses.</p>
       <div class="choices">
         <button data-hub="south">
-          <b>South Hub (Inner Basin)</b>
-          <span class="desc">Sheltered bay corridor · Early Tide Gauge &amp; Buoy demand</span>
+          <b>South Hub (Puget Sound / Area 10)</b>
+          <span class="desc">Sheltered basin corridor · Early Tide Gauge &amp; Buoy demand</span>
         </button>
         <button data-hub="island">
-          <b>Island Hub (Central Strait)</b>
+          <b>Island Hub (Victoria / PFMA 19)</b>
           <span class="desc">Open strait vantage · Great for HF Radar &amp; glider transects</span>
         </button>
         <button data-hub="north">
-          <b>North Hub (Delta &amp; Sound)</b>
+          <b>North Hub (Vancouver / PFMA 28)</b>
           <span class="desc">Major river mouth &amp; shipping · Strong late-game bonus upside</span>
         </button>
       </div>
@@ -279,28 +290,29 @@
     };
 
     const START_HUBS = {
-      south:  { id: 'hub_s', name: 'South Hub',  lat: 47.61, lng: -122.36 },
-      island: { id: 'hub_i', name: 'Island Hub', lat: 48.43, lng: -123.36 },
-      north:  { id: 'hub_n', name: 'North Hub',  lat: 49.26, lng: -123.16 }
+      south:  { id: 'hub_s', name: 'South Hub (Area 10)', lat: 47.61, lng: -122.36 },
+      island: { id: 'hub_i', name: 'Island Hub (PFMA 19)', lat: 48.43, lng: -123.36 },
+      north:  { id: 'hub_n', name: 'North Hub (PFMA 28)', lat: 49.26, lng: -123.16 }
     };
 
-    // Progressive partner waves: appearYear + 4-year signing window
+    // Real Salish Sea WDFW & DFO PFMA partner names
     const BASE_PARTNERS = [
       // Wave 1 (Year 0 — Early Core)
-      { id: 'p1', name: 'Port Sector A',      lat: 47.27, lng: -122.44, pay: 300, bonus: 200, appear: 0, deadline: 5,  wants: ['tide', 'radar'],   wantText: '📏 Tide or 📡 Radar' },
-      { id: 'p2', name: 'Inlet District',     lat: 47.96, lng: -122.28, pay: 250, bonus: 180, appear: 0, deadline: 6,  wants: ['tide', 'buoy'],    wantText: '📏 Tide or 🟡 Buoy' },
-      { id: 'p3', name: 'Shellfish Bay',      lat: 48.18, lng: -122.74, pay: 280, bonus: 200, appear: 0, deadline: 6,  wants: ['buoy', 'glider'],  wantText: '🟡 Buoy or 🚤 Glider' },
+      { id: 'p1', name: 'Tacoma / WDFW Area 11',    lat: 47.27, lng: -122.44, pay: 300, bonus: 200, appear: 0, deadline: 5,  wants: ['tide', 'radar'],   wantText: '📏 Tide or 📡 Radar' },
+      { id: 'p2', name: 'Possession / Area 9',      lat: 47.96, lng: -122.28, pay: 250, bonus: 180, appear: 0, deadline: 6,  wants: ['tide', 'buoy'],    wantText: '📏 Tide or 🟡 Buoy' },
+      { id: 'p3', name: 'Admiralty Inlet / Area 9', lat: 48.18, lng: -122.74, pay: 280, bonus: 200, appear: 0, deadline: 6,  wants: ['buoy', 'glider'],  wantText: '🟡 Buoy or 🚤 Glider' },
       // Wave 2 (Year 4 — Mid-Basin Expansion)
-      { id: 'p4', name: 'Channel Corridor',   lat: 48.53, lng: -123.08, pay: 340, bonus: 300, appear: 4, deadline: 9,  wants: ['radar', 'glider'], wantText: '📡 Radar or 🚤 Glider' },
-      { id: 'p5', name: 'North Bay Sector',   lat: 48.74, lng: -122.52, pay: 270, bonus: 220, appear: 4, deadline: 9,  wants: ['tide', 'buoy'],    wantText: '📏 Tide or 🟡 Buoy' },
+      { id: 'p4', name: 'Haro Strait / Area 7',     lat: 48.53, lng: -123.08, pay: 340, bonus: 300, appear: 4, deadline: 9,  wants: ['radar', 'glider'], wantText: '📡 Radar or 🚤 Glider' },
+      { id: 'p5', name: 'Bellingham Bay / Area 7',  lat: 48.74, lng: -122.52, pay: 270, bonus: 220, appear: 4, deadline: 9,  wants: ['tide', 'buoy'],    wantText: '📏 Tide or 🟡 Buoy' },
       // Wave 3 (Year 8 — Deep Strait & Delta)
-      { id: 'p6', name: 'West Strait Sector', lat: 48.32, lng: -123.85, pay: 360, bonus: 350, appear: 8, deadline: 13, wants: ['radar', 'node'],   wantText: '📡 Radar or ⚓ Node' },
-      { id: 'p7', name: 'Delta District',     lat: 49.04, lng: -123.18, pay: 370, bonus: 350, appear: 8, deadline: 13, wants: ['tide', 'buoy'],    wantText: '📏 Tide or 🟡 Buoy' },
+      { id: 'p6', name: 'Juan de Fuca / PFMA 20',   lat: 48.32, lng: -123.85, pay: 360, bonus: 350, appear: 8, deadline: 13, wants: ['radar', 'node'],   wantText: '📡 Radar or ⚓ Node' },
+      { id: 'p7', name: 'Fraser Delta / PFMA 29',   lat: 49.04, lng: -123.18, pay: 370, bonus: 350, appear: 8, deadline: 13, wants: ['tide', 'buoy'],    wantText: '📏 Tide or 🟡 Buoy' },
       // Wave 4 (Year 12 — Outer Basin)
-      { id: 'p8', name: 'Outer Basin Hub',    lat: 49.17, lng: -123.90, pay: 420, bonus: 450, appear: 12, deadline: 17, wants: ['glider', 'node'], wantText: '🚤 Glider or ⚓ Node' },
-      { id: 'p9', name: 'Deep Sound Outpost', lat: 49.42, lng: -124.22, pay: 440, bonus: 450, appear: 12, deadline: 17, wants: ['node', 'glider'], wantText: '⚓ Node or 🚤 Glider' }
+      { id: 'p8', name: 'Nanaimo / PFMA 17',        lat: 49.17, lng: -123.90, pay: 420, bonus: 450, appear: 12, deadline: 17, wants: ['glider', 'node'], wantText: '🚤 Glider or ⚓ Node' },
+      { id: 'p9', name: 'Strait of Georgia / PFMA 14', lat: 49.42, lng: -124.22, pay: 440, bonus: 450, appear: 12, deadline: 17, wants: ['node', 'glider'], wantText: '⚓ Node or 🚤 Glider' }
     ];
 
+    const zonesLayer = L.layerGroup().addTo(map);
     const hexLayer = L.layerGroup().addTo(map);
     const previewLayer = L.layerGroup().addTo(map);
     const partnerLayer = L.layerGroup().addTo(map);
@@ -312,6 +324,21 @@
     let partnerMarkers = {};
     let state = null;
     let selectedTool = null;
+    let pendingGliderStart = null; // For painless 2-click glider routing
+
+    // Load faint non-clickable marine zones behind the game board
+    ['data/zones/wdfw_marine_areas.geojson', 'data/zones/ca_pfma_fishing.geojson'].forEach(url => {
+      fetch(url)
+        .then(r => r.ok ? r.json() : null)
+        .then(gj => {
+          if (!gj) return;
+          L.geoJSON(gj, {
+            style: { color: '#64748b', weight: 1, opacity: 0.45, fillOpacity: 0.02, dashArray: '3,4' },
+            interactive: false
+          }).addTo(zonesLayer);
+        })
+        .catch(() => {});
+    });
 
     function fmtMoney(k) {
       return Math.abs(k) >= 1000 ? `$${(k / 1000).toFixed(2)}M` : `$${Math.round(k)}K`;
@@ -330,6 +357,12 @@
       el.prepend(d);
     }
 
+    function setHint(text, show = true) {
+      const el = document.getElementById('hintPill');
+      if (text) el.textContent = text;
+      el.classList.toggle('show', show);
+    }
+
     fetch('salish_board.json')
       .then(r => r.ok ? r.json() : null)
       .then(data => {
@@ -341,7 +374,8 @@
         }
         renderSubtleHexGrid();
         document.getElementById('boardStatus').textContent =
-          `Loaded salish_board.json (${board.meta.num_cells.toLocaleString()} hexes, water-only routing active)`;
+          `Loaded salish_board.json (${board.meta.num_cells.toLocaleString()} hexes, water routing active)`;
+        renderHud();
       })
       .catch(() => {
         document.getElementById('boardStatus').textContent =
@@ -357,7 +391,8 @@
         L.circleMarker([board.lat[i], board.lng[i]], {
           radius: 1.5, stroke: false,
           fillColor: isWater ? '#0284c7' : '#64748b',
-          fillOpacity: selectedTool ? (TOOLS[selectedTool].waterOnly === isWater ? 0.35 : 0.05) : 0.09
+          fillOpacity: selectedTool ? (TOOLS[selectedTool].waterOnly === isWater ? 0.35 : 0.05) : 0.09,
+          interactive: false
         }).addTo(hexLayer);
       }
     }
@@ -375,24 +410,69 @@
       return best;
     }
 
-    function buildGliderRoute(startIdx, fallbackLat, fallbackLng) {
-      if (board && startIdx >= 0) {
-        const route = [startIdx];
-        let cur = startIdx;
-        for (let step = 0; step < 9; step++) {
-          const wn = (board.neighbors[cur] || []).filter(n => board.kind[n] === 0 && !route.includes(n));
-          if (!wn.length) break;
-          cur = wn[Math.floor(Math.random() * wn.length)];
-          route.push(cur);
-        }
-        return route.map(i => [board.lat[i], board.lng[i]]);
+    // Current lookup: uses SalishData if loaded on the page, else gentle seasonal strait tide
+    function sampleCurrent(lat, lng, year) {
+      if (window.SalishData && typeof window.SalishData.computeVec === 'function') {
+        try {
+          const v = window.SalishData.computeVec('uv', lat, lng);
+          if (v && Number.isFinite(v.u) && Number.isFinite(v.v)) return v;
+        } catch (e) {}
       }
-      return [
-        [fallbackLat, fallbackLng],
-        [fallbackLat + 0.05, fallbackLng + 0.08],
-        [fallbackLat + 0.10, fallbackLng + 0.02],
-        [fallbackLat + 0.05, fallbackLng - 0.06]
-      ];
+      // Gentle synthetic fallback reflecting tidal ebb/flood along the strait axis
+      const phase = (year * 1.1) + (lng * 2.5);
+      return { u: Math.sin(phase) * 0.45, v: Math.cos(phase) * 0.25 };
+    }
+
+    function stepGliderTowardTarget(asset) {
+      const target = asset.goingToEnd ? asset.target : asset.origin;
+      const dLat = target[0] - asset.lat;
+      const dLng = target[1] - asset.lng;
+      const dist = Math.hypot(dLat, dLng);
+
+      if (dist < 0.05) {
+        asset.goingToEnd = !asset.goingToEnd;
+        return;
+      }
+
+      const cur = sampleCurrent(asset.lat, asset.lng, state.year);
+      const stepSize = 0.14;
+      let nextLat = asset.lat + (dLat / dist) * stepSize + cur.v * 0.025;
+      let nextLng = asset.lng + (dLng / dist) * stepSize + cur.u * 0.035;
+
+      if (board) {
+        const idx = findNearestCell(nextLat, nextLng, true);
+        if (idx >= 0) {
+          nextLat = board.lat[idx];
+          nextLng = board.lng[idx];
+        }
+      }
+
+      const prev = [asset.lat, asset.lng];
+      asset.lat = nextLat;
+      asset.lng = nextLng;
+      asset.marker.setLatLng([nextLat, nextLng]);
+      asset.activeSeg.setLatLngs([prev, [nextLat, nextLng]]);
+      checkSubscriptions('glider', nextLat, nextLng, TOOLS.glider.rangeKm);
+    }
+
+    function computeBasinCoverage() {
+      if (!state || !state.assets.length) return 0;
+      if (board && waterCells.length) {
+        const stride = Math.max(1, Math.floor(waterCells.length / 400));
+        let total = 0, covered = 0;
+        for (let k = 0; k < waterCells.length; k += stride) {
+          const i = waterCells[k];
+          total++;
+          const lat = board.lat[i], lng = board.lng[i];
+          if (state.assets.some(a => haversineKm(a.lat, a.lng, lat, lng) <= TOOLS[a.type].rangeKm)) {
+            covered++;
+          }
+        }
+        return total ? Math.round((covered / total) * 100) : 0;
+      }
+      // Fallback estimate without salish_board.json
+      const approxArea = state.assets.reduce((s, a) => s + (TOOLS[a.type].rangeKm ** 2) * 0.45, 0);
+      return Math.min(100, Math.round((approxArea / 4500) * 100));
     }
 
     function radarWedgeCoords(lat, lng, rangeKm) {
@@ -456,6 +536,12 @@
       if (!selectedTool || !state || !state.hub) return;
       const meta = TOOLS[selectedTool];
 
+      if (selectedTool === 'glider' && pendingGliderStart) {
+        L.polyline([pendingGliderStart, [latlng.lat, latlng.lng]], {
+          color: '#0ea5e9', weight: 2.5, dashArray: '5,5', interactive: false
+        }).addTo(previewLayer);
+      }
+
       if (selectedTool === 'radar') {
         L.polygon(radarWedgeCoords(latlng.lat, latlng.lng, meta.rangeKm), {
           color: meta.color, weight: 1.5, fillOpacity: 0.14, dashArray: '5,4', interactive: false
@@ -504,6 +590,13 @@
         if (idx >= 0) { lat = board.lat[idx]; lng = board.lng[idx]; }
       }
 
+      // Painless 2-click routing for glider
+      if (type === 'glider' && !pendingGliderStart) {
+        pendingGliderStart = [lat, lng];
+        setHint('Now click a target waypoint on the map for your glider', true);
+        return;
+      }
+
       state.budget -= meta.cost;
       const asset = { type, lat, lng };
 
@@ -526,16 +619,27 @@
           icon: L.divIcon({ html: `<div style="font-size:15px;text-align:center;">📡</div>`, iconSize: [16, 16] })
         }).addTo(assetLayer).bindTooltip(`HF Radar Pair ($150K/yr O&M)`);
       } else if (type === 'glider') {
-        asset.route = buildGliderRoute(idx, lat, lng);
-        asset.loop = asset.route.concat([...asset.route].reverse().slice(1));
-        asset.stepIdx = 0;
-        asset.trackLine = L.polyline(asset.route, {
-          color: '#0ea5e9', weight: 2, dashArray: '3,4', opacity: 0.65
+        const origin = pendingGliderStart;
+        const target = [lat, lng];
+        asset.lat = origin[0];
+        asset.lng = origin[1];
+        asset.origin = origin;
+        asset.target = target;
+        asset.goingToEnd = true;
+
+        asset.trackLine = L.polyline([origin, target], {
+          color: '#0ea5e9', weight: 2, dashArray: '4,5', opacity: 0.7
         }).addTo(assetLayer);
         asset.activeSeg = L.polyline([], { color: '#0369a1', weight: 4, opacity: 0.9 }).addTo(assetLayer);
-        asset.marker = L.marker([lat, lng], {
-          icon: L.divIcon({ className: 'glider-dot', iconSize: [11, 11] })
-        }).addTo(assetLayer).bindTooltip(`Bio-Sensor Glider (steps on Run Year)`);
+        asset.wpMarker = L.marker(target, {
+          icon: L.divIcon({ className: 'wp-dot', iconSize: [9, 9] }), interactive: false
+        }).addTo(assetLayer);
+        asset.marker = L.marker(origin, {
+          icon: L.divIcon({ className: 'glider-dot', iconSize: [12, 12] })
+        }).addTo(assetLayer).bindTooltip(`Bio-Sensor Glider (patrols between pins with current drift)`);
+
+        pendingGliderStart = null;
+        checkSubscriptions('glider', origin[0], origin[1], meta.rangeKm);
       } else if (type === 'node') {
         asset.shape = L.circle([lat, lng], {
           radius: 14000, color: '#0f172a', weight: 1.8, fillColor: '#0284c7', fillOpacity: 0.12
@@ -547,16 +651,23 @@
 
       state.assets.push(asset);
       logMsg(`<b>Y${state.year}</b> Deployed <b>${meta.label}</b> (${fmtMoney(meta.cost)}).`);
-      checkSubscriptions(type, lat, lng, meta.rangeKm);
+      if (type !== 'glider') checkSubscriptions(type, lat, lng, meta.rangeKm);
 
       selectTool(null);
       renderHud();
     }
 
     function selectTool(tool) {
+      pendingGliderStart = null;
       selectedTool = selectedTool === tool ? null : tool;
       document.querySelectorAll('button.tool').forEach(b => b.classList.toggle('active', b.dataset.tool === selectedTool));
-      document.getElementById('hintPill').classList.toggle('show', !!selectedTool);
+      if (selectedTool === 'glider') {
+        setHint('Click starting point in water for your glider', true);
+      } else if (selectedTool) {
+        setHint('Move mouse over map to preview coverage — green dots will subscribe', true);
+      } else {
+        setHint('', false);
+      }
       map.getContainer().style.cursor = selectedTool ? 'crosshair' : '';
       clearPreviewHighlights();
       if (board) renderSubtleHexGrid();
@@ -582,36 +693,19 @@
       return         { type: 'oil',         label: 'Oil Spill',      target,       color: '#ea580c' };
     }
 
-    function advanceGlidersOneTurn() {
-      state.assets.forEach(a => {
-        if (a.type !== 'glider' || !a.loop || a.loop.length < 2) return;
-        const pts = [[a.lat, a.lng]];
-        for (let k = 0; k < 3; k++) {
-          a.stepIdx = (a.stepIdx + 1) % a.loop.length;
-          pts.push(a.loop[a.stepIdx]);
-        }
-        const [lat, lng] = a.loop[a.stepIdx];
-        a.lat = lat; a.lng = lng;
-        a.marker.setLatLng([lat, lng]);
-        a.activeSeg.setLatLngs(pts);
-        checkSubscriptions('glider', lat, lng, TOOLS.glider.rangeKm);
-      });
-    }
-
     function runYear() {
       if (!state.hub || state.year >= MAX_YEARS) return;
       state.year += 1;
 
-      // Turn-based glider advancement
-      advanceGlidersOneTurn();
+      state.assets.forEach(a => {
+        if (a.type === 'glider') stepGliderTowardTarget(a);
+      });
 
-      // Check newly arriving partner waves
       const newWaves = state.partners.filter(p => p.appear === state.year);
       if (newWaves.length > 0) {
         logMsg(`📣 <b>New Request${newWaves.length > 1 ? 's' : ''}:</b> ${newWaves.map(p => `${p.name} (${p.wantText})`).join(', ')}`);
       }
 
-      // Check expired partner deadlines
       state.partners.forEach(p => {
         if (p.appear <= state.year && !p.sub && !p.expired && state.year > p.deadline) {
           p.expired = true;
@@ -623,7 +717,6 @@
       const subIncome = state.partners.filter(p => p.sub).reduce((s, p) => s + p.pay, 0);
       const omCost = state.assets.reduce((s, a) => s + TOOLS[a.type].om, 0);
 
-      // Periodic 5-year calibration overhaul for offshore assets
       let overhaul = 0;
       if (state.year % 5 === 0) {
         overhaul = state.assets
@@ -662,6 +755,7 @@
       if (state.year >= MAX_YEARS) {
         const subs = state.partners.filter(p => p.sub).length;
         const missed = state.partners.filter(p => p.expired).length;
+        const basinPct = computeBasinCoverage();
         const badge = document.getElementById('endBadge');
         const title = document.getElementById('endTitle');
         if (subs >= 7 && state.budget >= 0) {
@@ -673,7 +767,8 @@
         }
         document.getElementById('endSummary').innerHTML =
           `Starting from <b>${state.hub.name}</b>, you signed <b>${subs} / ${state.partners.length}</b> Regional Partners ` +
-          `(${missed} walked away), tracked <b>${state.eventsTracked}</b> hazards, and ended with <b>${fmtMoney(state.budget)}</b> in reserves.`;
+          `(${missed} walked away), covered <b>${basinPct}%</b> of the basin, tracked <b>${state.eventsTracked}</b> hazards, ` +
+          `and ended with <b>${fmtMoney(state.budget)}</b> in reserves.`;
         document.getElementById('endModal').classList.add('show');
       }
     }
@@ -689,6 +784,7 @@
       document.getElementById('mBudget').textContent = fmtMoney(state.budget);
       document.getElementById('mSubs').textContent = `${subs} / ${act.length}`;
       document.getElementById('mNet').textContent = `${net >= 0 ? '+' : ''}${fmtMoney(net)}`;
+      document.getElementById('mBasin').textContent = `${computeBasinCoverage()}%`;
       document.getElementById('mForecast').textContent =
         !state.hub ? 'Choose a starting hub...' :
         state.year >= MAX_YEARS ? 'Career complete!' :
