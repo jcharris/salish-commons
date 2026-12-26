@@ -48,6 +48,7 @@
   let stationFeatures = [];
   let activePopup = null;
   let justClickedZone = false;
+  let lastHover = null;
 
   const oceanLayer = window.createH3Overlay(map, () => ({
     activeVar, currentHour,
@@ -127,11 +128,11 @@
     return bestIdx;
   }
 
-  /* Hover tooltip */
+  /* Live-updating hover tooltip */
   const tooltip = document.getElementById('hex-tooltip');
-  map.on('mousemove', (e) => {
-    if (!SalishData.ssh || activeVar === 'off') { tooltip.style.display = 'none'; return; }
-    const idx = findNearestHex(e.lngLat.lat, e.lngLat.lng);
+  function refreshTooltip() {
+    if (!lastHover || !SalishData.ssh || activeVar === 'off') { tooltip.style.display = 'none'; return; }
+    const idx = findNearestHex(lastHover.lat, lastHover.lng);
     if (idx === -1) { tooltip.style.display = 'none'; return; }
     if (activeVar === 'twl' || activeVar === 'tide' || activeVar === 'surge') {
       const v = SalishData.computeSSH(idx, currentHour);
@@ -152,11 +153,15 @@
         ? `<strong>${cfg.title}: ${v.toFixed(2)} ${cfg.unit}</strong>`
         : `Loading ${cfg.title}…`;
     }
-    tooltip.style.left = (e.point.x + 14) + 'px';
-    tooltip.style.top = (e.point.y + 14) + 'px';
+    tooltip.style.left = (lastHover.x + 14) + 'px';
+    tooltip.style.top = (lastHover.y + 14) + 'px';
     tooltip.style.display = 'block';
+  }
+  map.on('mousemove', (e) => {
+    lastHover = { lat: e.lngLat.lat, lng: e.lngLat.lng, x: e.point.x, y: e.point.y };
+    refreshTooltip();
   });
-  map.getCanvas().addEventListener('mouseleave', () => { tooltip.style.display = 'none'; });
+  map.getCanvas().addEventListener('mouseleave', () => { lastHover = null; tooltip.style.display = 'none'; });
 
   /* Location selection & time-series chart */
   function selectLocation(lat, lng, stationObj = null) {
@@ -194,6 +199,15 @@
 
   map.on('click', (e) => {
     if (justClickedZone) return;
+    if (map.getLayer('stations-circle')) {
+      const bbox = [[e.point.x - 14, e.point.y - 14], [e.point.x + 14, e.point.y + 14]];
+      const hits = map.queryRenderedFeatures(bbox, { layers: ['stations-circle'] });
+      if (hits.length) {
+        const s = SalishData.stations[hits[0].properties.idx];
+        selectLocation(s.lat, s.lng, s);
+        return;
+      }
+    }
     selectLocation(e.lngLat.lat, e.lngLat.lng, null);
   });
 
@@ -229,9 +243,43 @@
     const ms = new Date(SalishData.ssh.meta.t_start).getTime() + currentHour * 3600 * 1000;
     readout.textContent = formatTimestamp(SalishData.ssh.meta.t_start, currentHour);
     const d = new Date(ms);
-    jumpDate.value = d.toISOString().slice(0, 10);
+    const isoDate = d.toISOString().slice(0, 10);
+    jumpDate.value = isoDate;
     jumpHourSel.value = String(d.getUTCHours());
+
+    if (map.getLayer('zone-echo-fill')) {
+      const isActive = ['all', ['<=', ['get', 'start'], isoDate], ['>=', ['get', 'end'], isoDate]];
+      map.setPaintProperty('zone-echo-fill', 'fill-opacity', ['case', isActive, 0.20, 0.03]);
+      map.setPaintProperty('zone-echo-line', 'line-opacity', ['case', isActive, 0.95, 0.25]);
+    }
+
+    if (map.getLayer('mammals-circle')) {
+      const nowSec = Math.floor(ms / 1000);
+      const windowSec = 12 * 3600; // 12-hour fading trail
+      map.setFilter('mammals-circle', [
+        'all',
+        ['<=', ['get', 'ts'], nowSec],
+        ['>=', ['get', 'ts'], nowSec - windowSec]
+      ]);
+      const ageExpr = ['-', nowSec, ['get', 'ts']];
+      map.setPaintProperty('mammals-circle', 'circle-opacity', [
+        'interpolate', ['linear'], ageExpr,
+        0, 0.95,
+        2 * 3600, 0.75,
+        windowSec, 0.12
+      ]);
+      map.setPaintProperty('mammals-circle', 'circle-color', [
+        'interpolate', ['linear'], ageExpr,
+        0, '#f472b6',
+        3 * 3600, '#cbd5e1',
+        windowSec, '#475569'
+      ]);
+    }
+
+    if (window.SalishAIS) window.SalishAIS.redraw(ms);
+
     oceanLayer.redraw();
+    refreshTooltip();
     SalishChart.draw(selectedHexIdx, selectedStation, activeVar, currentHour);
   }
 
@@ -273,40 +321,42 @@
       updateLegend();
       updateStationStyles();
       oceanLayer.redraw();
+      refreshTooltip();
       SalishChart.draw(selectedHexIdx, selectedStation, activeVar, currentHour);
     });
   });
 
   /* Marine Zones helper */
   const ZONE_LAYERS = [
-    { id: 'zone-wdfw',   file: 'data/zones/us_wdfw_fishing.geojson',      label: 'WDFW Marine Areas (US)',       color: '#38bdf8' },
-    { id: 'zone-danger', file: 'data/zones/us_danger_zones.geojson',      label: 'Naval / Danger Zones (US)',    color: '#ef4444' },
-    { id: 'zone-usmpa',  file: 'data/zones/us_mpas.geojson',              label: 'Marine Protected Areas (US)',  color: '#4ade80' },
-    { id: 'zone-pfma',   file: 'data/zones/ca_pfma_fishing.geojson',      label: 'DFO PFMA Areas (CA)',          color: '#f59e0b' },
-    { id: 'zone-campa',  file: 'data/zones/ca_mpas.geojson',              label: 'MPAs & Refuges (CA)',          color: '#10b981' },
-    { id: 'zone-tribal', file: 'data/zones/tribal_first_nations.geojson', label: 'Tribal / First Nations Areas', color: '#c084fc' }
+    { id: 'zone-wdfw',   file: 'data/zones/us_wdfw_fishing.geojson',      label: 'WDFW Marine Areas (US)',                  color: '#38bdf8' },
+    { id: 'zone-danger', file: 'data/zones/us_danger_zones.geojson',      label: 'Naval / Danger Zones (US)',               color: '#ef4444' },
+    { id: 'zone-usmpa',  file: 'data/zones/us_mpas.geojson',              label: 'Marine Protected Areas (US)',             color: '#4ade80' },
+    { id: 'zone-pfma',   file: 'data/zones/ca_pfma_fishing.geojson',      label: 'DFO PFMA Areas (CA)',                     color: '#f59e0b' },
+    { id: 'zone-campa',  file: 'data/zones/ca_mpas.geojson',              label: 'MPAs & Refuges (CA)',                     color: '#10b981' },
+    { id: 'zone-tribal', file: 'data/zones/tribal_first_nations.geojson', label: 'Tribal / First Nations Areas',            color: '#c084fc' },
+    { id: 'zone-echo',   file: 'data/zones/whale_slowdown_zones.geojson', label: 'Whale Slowdown Zones (ECHO / Quiet Sound)', color: '#f59e0b' }
   ];
 
   function getZoneMeta(p, fallbackLabel) {
     if (p.SUBAREA || p.LABEL) {
       return { name: p.NAME || p.LABEL || `PFMA ${p.SUBAREA}`, sub: p.SUBAREA ? `Subarea ${p.SUBAREA}` : '', extra: p.LABEL && p.NAME ? p.LABEL : '' };
     }
-    if (p.boundaryName) {
-      return { name: p.boundaryName, sub: p.agencyOfUse || p.state || '', extra: p.boundaryType || '' };
-    }
+    if (p.boundaryName) return { name: p.boundaryName, sub: p.agencyOfUse || p.state || '', extra: p.boundaryType || '' };
     if (p.MPA_Name) return { name: p.MPA_Name, sub: 'Marine Protected Area (WDFW)', extra: '' };
     if (p.MACN !== undefined && p.MACN !== null && p.MACN !== '') {
       return { name: `WDFW Marine Area ${p.MACN}`, sub: 'Recreational Fishing Area', extra: '' };
     }
     return {
-      name: p.Name || p.NAME || p.Area_Name || p.AREA_NAME || p.label || fallbackLabel,
-      sub: p.Agency || p.AGENCY || p.TypeOfMPA || p.WAC || '',
-      extra: p.Type || p.TYPE || p.Category || ''
+      name: p.name || p.Name || p.NAME || p.Area_Name || p.AREA_NAME || p.label || fallbackLabel,
+      sub: p.agency || p.Agency || p.AGENCY || p.TypeOfMPA || p.WAC || '',
+      extra: p.type || p.Type || p.TYPE || p.Category || ''
     };
   }
 
   /* Load everything once MapLibre style is ready */
   map.on('load', async () => {
+    const zonesBox = document.getElementById('zones-toggles');
+
     // 1. Optional 22-Zone GeoJSON
     fetch('salish_regions.geojson').then((r) => (r.ok ? r.json() : null)).then((data) => {
       if (!data) return;
@@ -323,7 +373,6 @@
     });
 
     // 2. Marine Zones
-    const zonesBox = document.getElementById('zones-toggles');
     ZONE_LAYERS.forEach((z) => {
       fetch(z.file).then((r) => (r.ok ? r.json() : null)).then((data) => {
         if (!data) return;
@@ -363,7 +412,30 @@
       }).catch(() => {});
     });
 
-    // 3. Tide Stations
+    // 3. Marine Mammal Sightings (SalishSea.io — wired to mammalsToggle in live.html)
+    const mammalsToggle = document.getElementById('mammalsToggle');
+    fetch('data/mammals_demo.geojson').then((r) => (r.ok ? r.json() : null)).then((data) => {
+      if (!data) return;
+      map.addSource('mammals', { type: 'geojson', data });
+      map.addLayer({
+        id: 'mammals-circle',
+        type: 'circle',
+        source: 'mammals',
+        layout: { visibility: mammalsToggle && mammalsToggle.checked ? 'visible' : 'none' },
+        paint: { 'circle-radius': 4.5, 'circle-color': '#f472b6', 'circle-opacity': 0.85, 'circle-stroke-width': 1, 'circle-stroke-color': '#0f172a' }
+      });
+      if (SalishData.ssh) setHour(currentHour);
+    }).catch(() => {});
+
+    if (mammalsToggle) {
+      mammalsToggle.addEventListener('change', (e) => {
+        if (map.getLayer('mammals-circle')) {
+          map.setLayoutProperty('mammals-circle', 'visibility', e.target.checked ? 'visible' : 'none');
+        }
+      });
+    }
+
+    // 4. Tide Stations
     fetch('data/stations/stations.json').then((r) => (r.ok ? r.json() : null)).then((stations) => {
       if (!stations) return;
       SalishData.stations = stations;
@@ -377,19 +449,28 @@
         id: 'stations-circle',
         type: 'circle',
         source: 'stations',
-        paint: { 'circle-radius': 5.5, 'circle-color': '#4ade80', 'circle-opacity': 0.95, 'circle-stroke-width': 1.8, 'circle-stroke-color': '#0f172a' }
-      });
-      map.on('click', 'stations-circle', (e) => {
-        if (!e.features.length) return;
-        justClickedZone = true;
-        setTimeout(() => { justClickedZone = false; }, 120);
-        const s = SalishData.stations[e.features[0].properties.idx];
-        selectLocation(s.lat, s.lng, s);
+        paint: { 'circle-radius': 6, 'circle-color': '#4ade80', 'circle-opacity': 0.95, 'circle-stroke-width': 1.8, 'circle-stroke-color': '#0f172a' }
       });
       updateStationStyles();
     }).catch(() => {});
 
-    // 4. Load SSH + build sharp watertight H3 overlay from salish_board.json
+    // 5. Optional AIS Vessel Layer (wired to static aisToggle in live.html)
+    if (window.SalishAIS) {
+      window.SalishAIS.attach(map);
+      window.SalishAIS.loadMeta();
+      const aisToggle = document.getElementById('aisToggle');
+      if (aisToggle) {
+        aisToggle.addEventListener('change', (e) => {
+          window.SalishAIS.enabled = e.target.checked;
+          if (SalishData.ssh) {
+            const ms = new Date(SalishData.ssh.meta.t_start).getTime() + currentHour * 3600 * 1000;
+            window.SalishAIS.redraw(ms);
+          }
+        });
+      }
+    }
+
+    // 6. Load SSH + build sharp watertight H3 overlay from salish_board.json
     try {
       const ssh = await SalishData.loadSSH();
       slider.max = String(ssh.meta.n_times - 1);
@@ -397,14 +478,17 @@
       jumpDate.max = ssh.meta.t_end.slice(0, 10);
 
       document.getElementById('layer-status').textContent = 'Building sharp H3 grid…';
-      await oceanLayer.init(ssh, 7); // 7 = fast multi-res, 8 = uniform Res 8
+      await oceanLayer.init(ssh, 7);
+
+      // Ensure stations & mammals stay visually on top of H3 cells
+      if (map.getLayer('mammals-circle')) map.moveLayer('mammals-circle');
+      if (map.getLayer('stations-circle')) map.moveLayer('stations-circle');
 
       setHour(0);
       document.getElementById('layer-status').textContent =
         `Active: Total Water Level (${oceanLayer.getCellCount().toLocaleString()} H3 cells)`;
       updateLegend();
 
-      // Fade out optional splash screen
       const splash = document.getElementById('loading-overlay');
       if (splash) { splash.style.opacity = '0'; setTimeout(() => splash.remove(), 350); }
 
