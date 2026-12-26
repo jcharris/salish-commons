@@ -37,6 +37,16 @@
       box-shadow: 0 10px 28px rgba(15,23,42,0.16); font-size: 13px;
       max-height: calc(100vh - 24px); overflow-y: auto;
     }
+    .hud-toggle {
+      display: none;
+      width: 100%; border: 0; background: none; padding: 0 0 8px;
+      cursor: pointer; align-items: center; justify-content: center; gap: 6px;
+      font-size: 11px; font-weight: 700; color: var(--muted);
+    }
+    .hud-toggle .bar {
+      width: 36px; height: 4px; border-radius: 99px;
+      background: #cbd5e1; display: inline-block;
+    }
     .hud-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
     .hud-top h2 { margin: 0; font-size: 15px; }
     .stage-pill {
@@ -157,6 +167,36 @@
       background: #fff; border: 2px solid #0284c7;
       box-shadow: 0 0 6px rgba(2,132,199,0.6);
     }
+
+    @media (max-width: 720px) {
+      .nav-bar {
+        top: 10px; left: 10px; right: 10px;
+        justify-content: space-around;
+        padding: 7px 10px; font-size: 12px; gap: 6px;
+      }
+      .leaflet-top.leaflet-left { top: 48px; }
+      .hud {
+        top: auto; left: 0; right: 0; bottom: 0;
+        width: 100%; max-height: 52vh;
+        border-radius: 16px 16px 0 0;
+        border-left: none; border-right: none; border-bottom: none;
+        padding: 8px 14px 14px;
+        transition: max-height 0.22s ease;
+      }
+      .hud.collapsed { max-height: 92px; overflow: hidden; }
+      .hud-toggle { display: flex; }
+      .metrics { grid-template-columns: repeat(4, 1fr); gap: 5px; }
+      .m-box { padding: 5px 6px; }
+      .m-box .lbl { font-size: 9px; }
+      .m-box .val { font-size: 13px; }
+      .m-box.basin { grid-column: span 4; padding: 4px 8px; }
+      .hint-pill {
+        top: 56px; bottom: auto; left: 56px; right: 12px;
+        transform: none; text-align: center;
+        font-size: 11.5px; padding: 6px 10px;
+      }
+      .modal { padding: 16px 18px; max-height: 88vh; overflow-y: auto; }
+    }
   </style>
 </head>
 <body>
@@ -171,7 +211,12 @@
 
   <div class="hint-pill" id="hintPill">Move mouse over map to preview coverage — green dots will subscribe</div>
 
-  <div class="hud">
+  <div class="hud" id="hud">
+    <button class="hud-toggle" id="hudToggle" aria-label="Toggle panel">
+      <span class="bar"></span>
+      <span id="hudToggleLbl">Hide controls</span>
+    </button>
+
     <div class="hud-top">
       <h2>Salish Observatory</h2>
       <span class="stage-pill">20-Yr Career</span>
@@ -233,7 +278,7 @@
   <div class="modal-backdrop show" id="startModal">
     <div class="modal">
       <h3>Found Your Observing Institute</h3>
-      <p>Start with a <b>$1.50M seed grant</b>. Only 3 real Salish Sea management areas request coverage in Year 0—new partners arrive at <b>Years 4, 8, and 12</b> with 4-year deadlines and signing bonuses.</p>
+      <p>Start with a <b>$1.50M seed grant</b>. Only 3 real Salish Sea management areas request coverage in Year 0—new partners arrive at <b>Years 4, 8, and 12</b> with 4-year deadlines and signing bonuses. Oil spills follow major shipping lanes, and occasional <b>Orca Sighting</b> events reward nearby acoustic/bio sensors.</p>
       <div class="choices">
         <button data-hub="south">
           <b>South Hub (Puget Sound / Area 10)</b>
@@ -295,38 +340,64 @@
       north:  { id: 'hub_n', name: 'North Hub (PFMA 28)', lat: 49.26, lng: -123.16 }
     };
 
-    // Real Salish Sea WDFW & DFO PFMA partner names
     const BASE_PARTNERS = [
-      // Wave 1 (Year 0 — Early Core)
       { id: 'p1', name: 'Tacoma / WDFW Area 11',    lat: 47.27, lng: -122.44, pay: 300, bonus: 200, appear: 0, deadline: 5,  wants: ['tide', 'radar'],   wantText: '📏 Tide or 📡 Radar' },
       { id: 'p2', name: 'Possession / Area 9',      lat: 47.96, lng: -122.28, pay: 250, bonus: 180, appear: 0, deadline: 6,  wants: ['tide', 'buoy'],    wantText: '📏 Tide or 🟡 Buoy' },
       { id: 'p3', name: 'Admiralty Inlet / Area 9', lat: 48.18, lng: -122.74, pay: 280, bonus: 200, appear: 0, deadline: 6,  wants: ['buoy', 'glider'],  wantText: '🟡 Buoy or 🚤 Glider' },
-      // Wave 2 (Year 4 — Mid-Basin Expansion)
       { id: 'p4', name: 'Haro Strait / Area 7',     lat: 48.53, lng: -123.08, pay: 340, bonus: 300, appear: 4, deadline: 9,  wants: ['radar', 'glider'], wantText: '📡 Radar or 🚤 Glider' },
       { id: 'p5', name: 'Bellingham Bay / Area 7',  lat: 48.74, lng: -122.52, pay: 270, bonus: 220, appear: 4, deadline: 9,  wants: ['tide', 'buoy'],    wantText: '📏 Tide or 🟡 Buoy' },
-      // Wave 3 (Year 8 — Deep Strait & Delta)
       { id: 'p6', name: 'Juan de Fuca / PFMA 20',   lat: 48.32, lng: -123.85, pay: 360, bonus: 350, appear: 8, deadline: 13, wants: ['radar', 'node'],   wantText: '📡 Radar or ⚓ Node' },
       { id: 'p7', name: 'Fraser Delta / PFMA 29',   lat: 49.04, lng: -123.18, pay: 370, bonus: 350, appear: 8, deadline: 13, wants: ['tide', 'buoy'],    wantText: '📏 Tide or 🟡 Buoy' },
-      // Wave 4 (Year 12 — Outer Basin)
       { id: 'p8', name: 'Nanaimo / PFMA 17',        lat: 49.17, lng: -123.90, pay: 420, bonus: 450, appear: 12, deadline: 17, wants: ['glider', 'node'], wantText: '🚤 Glider or ⚓ Node' },
       { id: 'p9', name: 'Strait of Georgia / PFMA 14', lat: 49.42, lng: -124.22, pay: 440, bonus: 450, appear: 12, deadline: 17, wants: ['node', 'glider'], wantText: '⚓ Node or 🚤 Glider' }
     ];
 
+    // Primary Salish Sea shipping corridor (Juan de Fuca -> Haro -> Strait of Georgia, plus Admiralty -> Puget Sound)
+    const SHIPPING_CORRIDOR = [
+      { name: 'Juan de Fuca TSS', lat: 48.30, lng: -123.95 },
+      { name: 'Race Rocks / JdF', lat: 48.29, lng: -123.52 },
+      { name: 'Haro Strait Turn', lat: 48.46, lng: -123.18 },
+      { name: 'Boundary Pass',    lat: 48.75, lng: -123.02 },
+      { name: 'Fraser Approaches',lat: 49.07, lng: -123.28 },
+      { name: 'Burrard / Vancouver', lat: 49.28, lng: -123.22 },
+      { name: 'Admiralty Inlet',  lat: 48.16, lng: -122.70 },
+      { name: 'Central Puget Sound', lat: 47.72, lng: -122.43 },
+      { name: 'Elliott Bay',      lat: 47.60, lng: -122.38 }
+    ];
+
+    const FALLBACK_ORCA_SPOTS = [
+      { name: 'Lime Kiln / Haro Strait', lat: 48.51, lng: -123.15 },
+      { name: 'Rosario Strait',          lat: 48.55, lng: -122.72 },
+      { name: 'Admiralty Inlet',         lat: 48.12, lng: -122.68 },
+      { name: 'Boundary Pass',           lat: 48.77, lng: -123.08 },
+      { name: 'Active Pass',             lat: 48.87, lng: -123.32 }
+    ];
+
     const zonesLayer = L.layerGroup().addTo(map);
+    const corridorLayer = L.layerGroup().addTo(map);
     const hexLayer = L.layerGroup().addTo(map);
     const previewLayer = L.layerGroup().addTo(map);
     const partnerLayer = L.layerGroup().addTo(map);
     const assetLayer = L.layerGroup().addTo(map);
     const hazardLayer = L.layerGroup().addTo(map);
 
+    // Subtle visual of the main shipping corridor
+    L.polyline([
+      [48.30, -123.95], [48.29, -123.52], [48.46, -123.18],
+      [48.75, -123.02], [49.07, -123.28], [49.28, -123.22]
+    ], { color: '#ea580c', weight: 2, opacity: 0.28, dashArray: '4,6', interactive: false }).addTo(corridorLayer);
+    L.polyline([
+      [48.29, -123.52], [48.16, -122.70], [47.72, -122.43], [47.60, -122.38]
+    ], { color: '#ea580c', weight: 2, opacity: 0.28, dashArray: '4,6', interactive: false }).addTo(corridorLayer);
+
     let board = null;
     let waterCells = [];
+    let orcaPoints = [...FALLBACK_ORCA_SPOTS];
     let partnerMarkers = {};
     let state = null;
     let selectedTool = null;
-    let pendingGliderStart = null; // For painless 2-click glider routing
+    let pendingGliderStart = null;
 
-    // Load faint non-clickable marine zones behind the game board
     ['data/zones/wdfw_marine_areas.geojson', 'data/zones/ca_pfma_fishing.geojson'].forEach(url => {
       fetch(url)
         .then(r => r.ok ? r.json() : null)
@@ -339,6 +410,24 @@
         })
         .catch(() => {});
     });
+
+    // Load real mammal sighting locations for Orca bonus events
+    fetch('data/mammals_demo.geojson')
+      .then(r => r.ok ? r.json() : null)
+      .then(gj => {
+        if (!gj || !Array.isArray(gj.features)) return;
+        const pts = [];
+        gj.features.forEach(f => {
+          if (!f.geometry || f.geometry.type !== 'Point') return;
+          const [lng, lat] = f.geometry.coordinates;
+          if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+          const props = f.properties || {};
+          const name = props.species || props.common_name || props.label || 'Orca / Cetacean Sighting';
+          pts.push({ name, lat, lng });
+        });
+        if (pts.length > 0) orcaPoints = pts;
+      })
+      .catch(() => {});
 
     function fmtMoney(k) {
       return Math.abs(k) >= 1000 ? `$${(k / 1000).toFixed(2)}M` : `$${Math.round(k)}K`;
@@ -410,7 +499,6 @@
       return best;
     }
 
-    // Current lookup: uses SalishData if loaded on the page, else gentle seasonal strait tide
     function sampleCurrent(lat, lng, year) {
       if (window.SalishData && typeof window.SalishData.computeVec === 'function') {
         try {
@@ -418,7 +506,6 @@
           if (v && Number.isFinite(v.u) && Number.isFinite(v.v)) return v;
         } catch (e) {}
       }
-      // Gentle synthetic fallback reflecting tidal ebb/flood along the strait axis
       const phase = (year * 1.1) + (lng * 2.5);
       return { u: Math.sin(phase) * 0.45, v: Math.cos(phase) * 0.25 };
     }
@@ -470,7 +557,6 @@
         }
         return total ? Math.round((covered / total) * 100) : 0;
       }
-      // Fallback estimate without salish_board.json
       const approxArea = state.assets.reduce((s, a) => s + (TOOLS[a.type].rangeKm ** 2) * 0.45, 0);
       return Math.min(100, Math.round((approxArea / 4500) * 100));
     }
@@ -590,10 +676,9 @@
         if (idx >= 0) { lat = board.lat[idx]; lng = board.lng[idx]; }
       }
 
-      // Painless 2-click routing for glider
       if (type === 'glider' && !pendingGliderStart) {
         pendingGliderStart = [lat, lng];
-        setHint('Now click a target waypoint on the map for your glider', true);
+        setHint('Tap/click a target waypoint for your glider', true);
         return;
       }
 
@@ -657,17 +742,32 @@
       renderHud();
     }
 
+    const hudEl = document.getElementById('hud');
+    const hudToggle = document.getElementById('hudToggle');
+    const hudToggleLbl = document.getElementById('hudToggleLbl');
+
+    function setHudCollapsed(collapsed) {
+      hudEl.classList.toggle('collapsed', collapsed);
+      hudToggleLbl.textContent = collapsed ? 'Show controls' : 'Hide controls';
+    }
+
+    hudToggle.addEventListener('click', () => {
+      setHudCollapsed(!hudEl.classList.contains('collapsed'));
+    });
+
     function selectTool(tool) {
       pendingGliderStart = null;
       selectedTool = selectedTool === tool ? null : tool;
       document.querySelectorAll('button.tool').forEach(b => b.classList.toggle('active', b.dataset.tool === selectedTool));
+      const isMobile = window.matchMedia('(max-width: 720px)').matches;
       if (selectedTool === 'glider') {
-        setHint('Click starting point in water for your glider', true);
+        setHint('Tap/click starting point in water for your glider', true);
       } else if (selectedTool) {
-        setHint('Move mouse over map to preview coverage — green dots will subscribe', true);
+        setHint(isMobile ? 'Tap map to place sensor' : 'Move mouse over map to preview coverage — green dots will subscribe', true);
       } else {
         setHint('', false);
       }
+      if (isMobile && selectedTool) setHudCollapsed(true);
       map.getContainer().style.cursor = selectedTool ? 'crosshair' : '';
       clearPreviewHighlights();
       if (board) renderSubtleHexGrid();
@@ -685,12 +785,18 @@
 
     function rollEvent() {
       const pool = activePartners().filter(p => !p.expired);
-      const target = pool.length ? pool[Math.floor(Math.random() * pool.length)] : state.partners[0];
+      const partnerTarget = pool.length ? pool[Math.floor(Math.random() * pool.length)] : state.partners[0];
       const r = Math.random();
-      if (r < 0.45) return { type: 'calm',  label: 'Routine Season', target: null, color: '#0284c7' };
-      if (r < 0.73) return { type: 'surge', label: 'Surge / Flood',  target,       color: '#dc2626' };
-      if (r < 0.95) return { type: 'hab',   label: 'HAB / Heatwave', target,       color: '#059669' };
-      return         { type: 'oil',         label: 'Oil Spill',      target,       color: '#ea580c' };
+
+      if (r < 0.35) return { type: 'calm',  label: 'Routine Season', target: null, color: '#0284c7' };
+      if (r < 0.60) return { type: 'surge', label: 'Surge / Flood',  target: partnerTarget, color: '#dc2626' };
+      if (r < 0.78) return { type: 'hab',   label: 'HAB / Heatwave', target: partnerTarget, color: '#059669' };
+      if (r < 0.90) {
+        const spot = orcaPoints[Math.floor(Math.random() * orcaPoints.length)];
+        return { type: 'orca', label: 'Orca Sighting', target: spot, color: '#7c3aed' };
+      }
+      const lane = SHIPPING_CORRIDOR[Math.floor(Math.random() * SHIPPING_CORRIDOR.length)];
+      return { type: 'oil', label: 'Oil Spill', target: lane, color: '#ea580c' };
     }
 
     function runYear() {
@@ -729,12 +835,26 @@
       hazardLayer.clearLayers();
       if (ev.type === 'calm') {
         logMsg(`<b>Y${state.year} Routine:</b> Subs +${fmtMoney(subIncome)}, O&amp;M -${fmtMoney(omCost)}.`);
+      } else if (ev.type === 'orca') {
+        const covered = state.assets.some(a =>
+          (a.type === 'node' || a.type === 'glider' || a.type === 'buoy') &&
+          haversineKm(a.lat, a.lng, ev.target.lat, ev.target.lng) <= TOOLS[a.type].rangeKm + 6
+        );
+        if (covered) {
+          state.eventsTracked += 1;
+          bonus = 420;
+        }
+        const plume = L.circle([ev.target.lat, ev.target.lng], {
+          radius: 15000, color: ev.color, weight: 2, fillColor: ev.color, fillOpacity: 0.20, dashArray: '5,4'
+        }).addTo(hazardLayer);
+        plume.bindTooltip(`🐋 ${ev.label} @ ${ev.target.name}<br>${covered ? `Logged! +${fmtMoney(bonus)} research bonus` : 'No bio/acoustic sensor nearby'}`, { permanent: true, direction: 'top' }).openTooltip();
+        logMsg(`<b>Y${state.year} 🐋 ${ev.label}</b> (${ev.target.name}): ${covered ? `<b style="color:var(--purple)">Logged (+${fmtMoney(bonus)})</b>` : 'No nearby sensor.'}`);
       } else {
         const covered = state.assets.some(a => haversineKm(a.lat, a.lng, ev.target.lat, ev.target.lng) <= TOOLS[a.type].rangeKm);
         if (covered) {
           state.eventsTracked += 1;
           bonus = ev.type === 'oil' ? 950 : 380;
-          if (!ev.target.sub && !ev.target.expired) {
+          if (ev.target.id && !ev.target.sub && !ev.target.expired) {
             ev.target.sub = true;
             logMsg(`🎉 <b>${ev.target.name}</b> signed on after your early warning!`);
           }
@@ -767,7 +887,7 @@
         }
         document.getElementById('endSummary').innerHTML =
           `Starting from <b>${state.hub.name}</b>, you signed <b>${subs} / ${state.partners.length}</b> Regional Partners ` +
-          `(${missed} walked away), covered <b>${basinPct}%</b> of the basin, tracked <b>${state.eventsTracked}</b> hazards, ` +
+          `(${missed} walked away), covered <b>${basinPct}%</b> of the basin, tracked <b>${state.eventsTracked}</b> events, ` +
           `and ended with <b>${fmtMoney(state.budget)}</b> in reserves.`;
         document.getElementById('endModal').classList.add('show');
       }
@@ -820,6 +940,7 @@
       };
       state.forecast = rollEvent();
       selectTool(null);
+      setHudCollapsed(false);
       renderPartners();
       renderHud();
       document.getElementById('startModal').classList.add('show');
